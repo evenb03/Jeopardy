@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nyttårs-Jeopardy</title>
+<meta name="claude:search" content="Et Jeopardy-spill til nyttårsaften, laget for fullskjerm på TV. Indigo bakgrunn med fyrverkeri, svarte ruter og detaljer i champagne og rosa. Kategoriene oppsummerer 2026: nyheter, sport, film, musikk og internett, pluss nyttårsskikker. Verten styrer brettet, og andre PC-er kan følge spillet direkte. Quiz, gameshow, nyttårsquiz.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#3420b8;--hot:#e0246a;--ink:#0f0a2c;--paper:#faf8ff;--pink:#ffd97a;--ok:#1fa35a;--bad:#ff5a5a;--f:Archivo,'Helvetica Neue',Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:#fff;font:16px/1.4 var(--f);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#sky,#fw{position:fixed;inset:0;pointer-events:none}
+#fw{z-index:45;width:100%;height:100%}
+#app{position:relative}
+#cd{font:750 clamp(14px,2.2vh,25px)/1 var(--f);font-variant-numeric:tabular-nums;color:var(--pink);white-space:nowrap;margin-right:.6vw}
+#pill{border:0;background:var(--pink);color:var(--ink);font-weight:750}
+#pill.dim{opacity:.55}
+.follow #board,.follow #scores,.follow #clue,.follow #dd,.follow #end{pointer-events:none}
+.follow #bUndo,.follow .ad,.follow .cbtns,.follow .chip button,.follow #ddPre,.follow #dd>.row:last-child,.follow #end .row{display:none}
+.follow .chip{padding-right:.9vw}
+#wait{background:var(--bg);align-items:center;justify-content:center;text-align:center;gap:4vh;padding:5vw}
+#wait p{margin:0;font:850 clamp(26px,6vh,72px)/1.1 var(--f);font-stretch:112%;text-wrap:balance;max-width:22em}
+#wait .cb{background:var(--ink)}
+.code{font:900 44px/1 var(--f);font-stretch:118%;letter-spacing:.06em;user-select:all}
+#netIn{width:9.5em;text-transform:uppercase;font-weight:750;letter-spacing:.06em}
+</style>
+<div id="sky" aria-hidden="true"></div><canvas id="fw" aria-hidden="true"></canvas>
+<div id="app" style="height:100%;display:flex;flex-direction:column">
+
+<style>
+header{display:flex;align-items:center;gap:1vw;padding:max(2.2vh,14px) 2vw max(1.6vh,10px)}
+h1{margin:0;flex:1;white-space:nowrap;font:850 clamp(22px,4.4vh,50px)/1 var(--f);font-stretch:118%;letter-spacing:-.01em}
+.tag{display:inline-block;vertical-align:middle;margin-left:.35em;background:var(--ink);color:var(--pink);font-size:.42em;font-stretch:100%;padding:.3em .55em;border-radius:6px;transform:translateY(-.15em)}
+.tools{display:flex;gap:.6vw;flex-wrap:wrap;justify-content:flex-end}
+.tb{background:#0000002e;border:0;border-radius:99px;padding:0 1.2vw;min-height:44px;font-size:clamp(14px,1.9vh,21px);font-weight:600}
+.tb:hover{background:#00000055}
+.tb:disabled{opacity:.4;cursor:default}
+@media(max-width:640px){header{flex-wrap:wrap;row-gap:8px}h1{flex-basis:100%;font-size:26px}.tools{justify-content:flex-start}.tb{padding:0 12px;font-size:14px}}
+</style>
+<header>
+  <h1>Nyttårs-Jeopardy<span class="tag">2026</span></h1>
+  <span id="cd" hidden></span>
+  <div class="tools">
+    <button class="tb" id="pill" hidden></button>
+    <button class="tb" id="bUndo" disabled>Angre</button>
+    <button class="tb" id="bSound">Lyd: på</button>
+    <button class="tb" id="bFull">Fullskjerm</button>
+    <button class="tb" id="bMenu">Meny</button>
+  </div>
+</header>
+
+<style>
+#board{flex:1;margin:0 2vw;display:grid;grid-template-columns:repeat(var(--n,6),minmax(0,1fr));grid-template-rows:auto repeat(var(--r,5),minmax(0,1fr));gap:max(.9vh,5px)}
+.cat{display:flex;align-items:flex-end;justify-content:center;text-align:center;min-height:8vh;padding:0 .3vw 1vh;font:800 clamp(11px,min(2.5vh,calc(10vw / var(--n,6))),32px)/1.05 var(--f);font-stretch:108%;text-transform:uppercase;hyphens:auto;overflow-wrap:anywhere}
+.cell{border:0;border-radius:max(1.3vh,8px);background:var(--ink);color:#fff;font:800 clamp(16px,min(calc(33vh / var(--r,5)),calc(26vw / var(--n,6))),96px)/1 var(--f);font-stretch:118%;letter-spacing:-.02em;box-shadow:0 .5vh 0 #00000040;transition:transform .15s,color .15s,background .15s}
+.cell:not(:disabled):hover{background:#1a1246;color:var(--pink);transform:translateY(-3px)}
+.cell:disabled{background:transparent;box-shadow:inset 0 0 0 2px #ffffff2e;cursor:default}
+</style>
+<main id="board" aria-label="Spillbrett"></main>
+
+<style>
+#scores{display:flex;gap:1vw;padding:2.6vh 2vw 2vh;justify-content:center}
+.team{flex:1 1 0;max-width:24vw;background:var(--ink);border:3px solid transparent;border-radius:max(1.5vh,10px);padding:1vh 1vw .6vh;position:relative}
+.team.ctrl{border-color:var(--pink)}
+.team .nm{display:block;width:100%;background:none;border:0;padding:0;text-align:left;font:600 clamp(13px,2.1vh,28px)/1.2 var(--f);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team .sc{font:850 clamp(20px,5vh,66px)/1.05 var(--f);font-stretch:118%;letter-spacing:-.02em}
+.team .sc.neg{color:var(--bad)}
+.team .ad{display:flex;gap:6px;opacity:.4;margin-top:.3vh}
+.team:hover .ad,.team:focus-within .ad{opacity:1}
+.ad button{background:#ffffff14;border:0;border-radius:99px;font-size:clamp(12px,1.5vh,17px);padding:2px 12px;min-height:34px}
+.badge{position:absolute;top:0;right:1vw;transform:translateY(-55%);background:var(--pink);color:var(--ink);font:700 clamp(11px,1.5vh,18px)/1 var(--f);padding:.4em .75em;border-radius:99px}
+@media(max-width:700px){#scores{flex-wrap:wrap}.team{flex-basis:30%;max-width:none}}
+</style>
+<footer id="scores" aria-label="Poengtavle"></footer>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column}
+#clue{background:var(--ink);outline:none}
+#clue.zoom{animation:zoom .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes zoom{from{transform:scale(.12);opacity:.3}}
+.ctop{display:flex;justify-content:space-between;align-items:center;gap:2vw;padding:2.4vh 3vw 1.2vh;font:700 clamp(14px,2.8vh,36px)/1.1 var(--f)}
+#cCat{background:var(--hot);padding:.35em .9em;border-radius:99px}
+.ctop .v,#tnum{color:var(--pink);font-weight:850;font-stretch:115%}
+#tnum{margin-left:1.2vw;display:inline-block;min-width:1.4em;text-align:right}
+#timer{height:max(.7vh,5px);margin:0 3vw;background:#ffffff14;border-radius:9px;overflow:hidden}
+#tbar{height:100%;background:var(--pink);transform-origin:left;transform:scaleX(0)}
+#tbar.low{background:var(--hot)}
+#cBody{flex:1;display:flex;align-items:center;justify-content:center;padding:2vh 6vw;overflow:hidden}
+.cin{display:flex;flex-direction:column;align-items:center;gap:.45em;text-align:center;max-width:100%}
+.ctext{font-weight:800;font-stretch:104%;line-height:1.1;letter-spacing:-.015em;text-wrap:balance}
+.ctext.sm{font-size:.55em}
+.pic{height:5.6em;width:auto;max-width:88vw;object-fit:contain;border-radius:.15em;box-shadow:0 .1em .4em #0009}
+.empty{font-size:.45em;font-weight:600;opacity:.6;line-height:1.4}
+.emo{font-size:2.6em;line-height:1.15}
+.map{height:5.2em;width:auto;max-width:80vw}
+.map .sh{fill:var(--hot)}
+.map .ld{fill:#fff}
+.hints{list-style:none;margin:.2em 0 0;padding:0;font:700 .58em/1.25 var(--f);display:grid;gap:.35em;text-align:left}
+.hints li{background:#ffffff10;border-left:.22em solid var(--pink);padding:.3em .7em;border-radius:0 .3em .3em 0;animation:pop .3s}
+@keyframes pop{from{opacity:0;transform:translateY(.3em)}}
+#cAns{min-height:15vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 4vw;gap:.6vh}
+#cAns .al{font:600 clamp(12px,1.9vh,24px)/1 var(--f);opacity:.6}
+#cAns .at{font:850 clamp(22px,min(7vh,5vw),92px)/1.05 var(--f);font-stretch:110%;color:var(--pink);animation:pop .35s}
+#cAns .an{font-size:clamp(13px,2.2vh,28px);opacity:.75}
+.cctl{background:#080520;border-top:1px solid #ffffff12;padding:1.3vh 2vw 1.7vh;display:flex;flex-direction:column;gap:1.1vh}
+#cTeams{display:flex;gap:.8vw;justify-content:center;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:.6vw;background:#ffffff0d;border:2px solid transparent;border-radius:12px;padding:.4vh .5vw .4vh .9vw;font-size:clamp(13px,2.2vh,27px)}
+.chip.ok{border-color:var(--ok);background:#1fa35a33}
+.chip.bad{border-color:var(--bad);background:#ff5a5a26}
+.chip.off{opacity:.3}
+.chip b{color:var(--pink);margin-right:.35em}
+.chip .cs{font-weight:800}
+.chip button{border:0;border-radius:10px;min-width:44px;min-height:44px;font-weight:800;font-size:1em;color:#fff}
+.chip .y{background:var(--ok)}
+.chip .n{background:var(--hot)}
+.chip button:disabled{cursor:default}
+.cbtns,.row{display:flex;gap:.8vw;justify-content:center;flex-wrap:wrap}
+.cb{border:0;border-radius:99px;min-height:44px;padding:.7vh 1.6vw;font:700 clamp(14px,2.2vh,27px)/1.1 var(--f);background:#ffffff1c}
+.cb:hover{background:#ffffff30}
+.cb.main{background:var(--pink);color:var(--ink)}
+.cb:disabled{opacity:.35;cursor:default}
+.k{opacity:.55;font-weight:500;font-size:.78em;margin-left:.35em}
+</style>
+<section id="clue" class="ov" hidden tabindex="-1" aria-live="polite">
+  <div class="ctop"><span id="cCat"></span><span><span class="v" id="cVal"></span><span id="tnum"></span></span></div>
+  <div id="timer"><div id="tbar"></div></div>
+  <div id="cBody"><div class="cin" id="cIn"></div></div>
+  <div id="cAns"></div>
+  <div class="cctl">
+    <div id="cTeams"></div>
+    <div class="cbtns">
+      <button class="cb" id="bHint">Hint<span class="k">H</span></button>
+      <button class="cb" id="bTime">Klokke 20 s<span class="k">T</span></button>
+      <button class="cb main" id="bShow">Vis svar<span class="k">mellomrom</span></button>
+      <button class="cb" id="bBack">Til brettet<span class="k">Esc</span></button>
+    </div>
+  </div>
+</section>
+
+<style>
+#dd{background:var(--bg);align-items:center;justify-content:center;text-align:center;gap:3vh;padding:4vh 4vw;overflow:auto}
+#dd h2{margin:0;font:900 clamp(48px,15vh,220px)/.9 var(--f);font-stretch:125%;letter-spacing:-.03em;color:var(--pink);animation:ddin .7s cubic-bezier(.2,1.4,.4,1)}
+@keyframes ddin{from{transform:scale(.2) rotate(-8deg);opacity:0}}
+#dd p{margin:0;font-size:clamp(16px,3vh,38px);font-weight:600}
+#ddW{display:grid;gap:1.6vh;justify-items:center}
+.pick{border:0;background:#0000002e;border-radius:99px;min-height:48px;padding:.8vh 1.6vw;font:700 clamp(15px,2.5vh,32px)/1.1 var(--f)}
+.pick[aria-pressed=true]{background:var(--ink);color:var(--pink)}
+#wager::-webkit-inner-spin-button,#wager::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#wager{-moz-appearance:textfield;appearance:textfield;width:5.5em;text-align:center;font:850 clamp(28px,7vh,84px)/1 var(--f);font-stretch:115%;background:var(--ink);border:0;border-radius:16px;color:var(--pink);padding:.12em .2em}
+#dd .cb{background:#0000002e}
+#dd .cb.main{background:var(--ink);color:#fff}
+</style>
+<section id="dd" class="ov" hidden>
+  <h2>Daily Double</h2>
+  <p>Hvilket lag har valget?</p>
+  <div class="row" id="ddTeams"></div>
+  <div id="ddW" hidden>
+    <p><label for="wager">Hvor mye tør dere satse? <span id="ddMax"></span></label></p>
+    <input id="wager" type="number" inputmode="numeric" min="0" step="100">
+    <div class="row" id="ddPre"></div>
+  </div>
+  <div class="row"><button class="cb" id="ddCancel">Avbryt</button><button class="cb main" id="ddGo" disabled>Vis spørsmålet</button></div>
+</section>
+
+<style>
+#end{background:var(--bg);align-items:center;justify-content:center;gap:3vh;padding:4vh 5vw;text-align:center;overflow:hidden}
+#end .lbl{font:700 clamp(16px,3vh,38px)/1 var(--f);opacity:.85;position:relative}
+#end .win{font:900 clamp(36px,12vh,170px)/.95 var(--f);font-stretch:120%;letter-spacing:-.03em;max-width:92vw;animation:ddin .8s cubic-bezier(.2,1.4,.4,1);position:relative}
+#rank{width:min(1100px,90vw);display:grid;gap:1.2vh;position:relative}
+.rr{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4.5em;align-items:center;gap:1vw;font-size:clamp(15px,2.7vh,34px);font-weight:700;text-align:left}
+.rr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rr .bar{height:3.6vh;min-height:14px;background:var(--ink);border-radius:99px;transform-origin:left;animation:grow 1.1s ease-out both}
+.rr:first-child .bar{background:var(--pink)}
+@keyframes grow{from{transform:scaleX(0)}}
+.rr .p{text-align:right;font-weight:850}
+#end .row{position:relative}
+#end .cb{background:#0000002e}
+#end .cb.main{background:var(--ink);color:#fff}
+#conf{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#conf i{position:absolute;top:-4vh;width:1vh;height:1.7vh;border-radius:2px;animation:cf linear infinite}
+@keyframes cf{to{transform:translateY(108vh) rotate(720deg)}}
+</style>
+<section id="end" class="ov" hidden>
+  <div id="conf" aria-hidden="true"></div>
+  <div class="lbl" id="winLbl">Vinneren er</div>
+  <div class="win" id="winName"></div>
+  <div id="rank"></div>
+  <div class="row"><button class="cb" id="endBack">Tilbake til brettet</button><button class="cb main" id="endMenu">Nytt spill</button></div>
+</section>
+
+<style>
+#setup,#editor{background:var(--bg);overflow:auto;align-items:center;padding:5vh 16px}
+.panel{color-scheme:light;width:min(1180px,100%);background:var(--paper);color:var(--ink);border-radius:24px;box-shadow:0 3vh 8vh #00000040;padding:clamp(20px,4.5vh,52px) clamp(18px,3.4vw,52px);display:grid;gap:24px;margin:auto 0}
+.panel h2{margin:0;font:900 clamp(36px,7vh,74px)/.95 var(--f);font-stretch:120%;letter-spacing:-.03em}
+.panel h2 .tag{background:var(--hot);color:#fff}
+.panel h3{margin:0;font:800 22px/1.1 var(--f);font-stretch:110%;color:var(--hot)}
+.panel p{margin:0;font-size:17px;line-height:1.5;max-width:68ch;opacity:.8}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px 44px;align-items:start}
+.col{display:grid;gap:16px;align-content:start}
+.cnt{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:600;flex-wrap:wrap}
+.cnt button{width:46px;height:46px;border-radius:99px;border:2px solid var(--ink);background:none;font-size:24px;line-height:1}
+.cnt button:hover{background:var(--ink);color:#fff}
+.cnt b{font-size:26px;font-weight:850;min-width:1.2ch;text-align:center}
+.cnt small{font-size:15px;opacity:.6;font-weight:500}
+#names{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.panel label{display:grid;gap:5px;font-size:14px;font-weight:600}
+.in{background:#fff;border:2px solid #0f0a202a;border-radius:10px;padding:10px 12px;font-size:16px;width:100%;color:var(--ink)}
+.in:focus{border-color:var(--ink);outline:none}
+.panel .row{justify-content:flex-start}
+.panel .cb{background:#0f0a2012;color:var(--ink)}
+.panel .cb:hover{background:#0f0a2022}
+.panel .cb.main{background:var(--ink);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:2px solid var(--ink);background:none;border-radius:99px;min-height:44px;padding:4px 14px;font:600 16px/1.1 var(--f);display:flex;align-items:center;gap:8px;color:var(--ink)}
+.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
+.chips i{font-style:normal;background:var(--hot);color:#fff;border-radius:99px;min-width:1.6em;height:1.6em;display:grid;place-items:center;font-size:13px;font-weight:800}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.prev{display:flex;flex-wrap:wrap;gap:6px}
+.prev span{background:var(--ink);color:#fff;font:800 17px/1 var(--f);font-stretch:112%;padding:8px 12px;border-radius:8px}
+.chk{display:flex!important;align-items:center;gap:10px;font-size:17px!important;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--hot)}
+.sync{background:#0f0a2009;border-radius:14px;padding:14px 18px;display:grid;gap:8px;font-size:15px;line-height:1.45}
+.sync b{font-size:17px;font-weight:800}
+.help{font-size:16px;line-height:1.55;background:#0f0a2009;border-radius:14px;padding:16px 20px;display:grid;gap:6px}
+.help b{font-size:18px;font-weight:800}
+kbd{background:var(--ink);color:#fff;border-radius:6px;padding:.05em .45em;font:700 .88em var(--f)}
+</style>
+
+<section id="setup" class="ov" hidden>
+  <div class="panel">
+    <h2>Nyttårs-Jeopardy<span class="tag">2026</span></h2>
+    <p>Året som gikk, i ruter og poeng. Velg lag, kategorier og innstillinger – endringene gjelder med en gang, og alt lagres i denne nettleseren.</p>
+    <div class="cols">
+      <div class="col">
+        <h3>Lag</h3>
+        <div class="cnt"><span>Antall lag</span><button id="tMinus" aria-label="Færre lag">−</button><b id="tCount">5</b><button id="tPlus" aria-label="Flere lag">+</button></div>
+        <div id="names"></div>
+        <div class="row">
+          <button class="cb main" id="sStart">Start spillet</button>
+          <button class="cb" id="sCont" hidden>Fortsett spillet</button>
+          <button class="cb" id="sEdit">Rediger spørsmål</button>
+          <button class="cb" id="sEnd" hidden>Avslutt og kår vinner</button>
+        </div>
+        <div class="sync"><b>Spill på flere PC-er</b><span id="netTxt"></span>
+          <div class="row" id="netCodeBox" hidden style="align-items:center;gap:16px"><span class="code" id="netCode"></span><button class="cb" id="netCopy">Kopier lenke</button></div>
+          <div class="row" style="align-items:center;gap:10px"><button class="cb main" id="netHost">Start deling</button><span id="netJoinCode"><input class="in" id="netIn" maxlength="8" placeholder="Spillkode" aria-label="Spillkode" autocomplete="off"></span><button class="cb" id="netJoin">Følg spillet</button></div></div>
+        <div class="sync" id="syncBox"><b>Lagring på kontoen</b><span id="syncTxt">Kobler til kontoen …</span><div class="row"><button class="cb" id="syncPush" disabled>Lagre på kontoen nå</button><button class="cb" id="syncPull" disabled>Hent fra kontoen</button></div></div>
+      </div>
+      <div class="col">
+        <h3>Innstillinger</h3>
+        <div class="col" style="gap:8px"><span>Kategorier på brettet <small id="catN" style="opacity:.75"></small></span><div class="chips" id="catChips"></div></div>
+        <div class="cnt"><span>Spørsmål per kategori</span><button id="rMinus" aria-label="Færre spørsmål">−</button><b id="rCount">5</b><button id="rPlus" aria-label="Flere spørsmål">+</button></div>
+        <div class="two"><label for="sStartV">Verdi på første rad<input class="in" id="sStartV" type="number" inputmode="numeric" min="1" step="1"></label><label for="sStep">Økning per rad<input class="in" id="sStep" type="number" inputmode="numeric" min="0" step="1"></label></div>
+        <div class="prev" id="valPrev" aria-label="Poengverdier"></div>
+        <div class="two"><label for="sTimer">Klokke i sekunder (0 = av)<input class="in" id="sTimer" type="number" inputmode="numeric" min="0" max="180" step="1"></label><label class="chk" for="sAuto"><input type="checkbox" id="sAuto">Start klokka automatisk</label></div>
+        <div class="cnt"><span>Daily Double</span><button id="dMinus" aria-label="Færre Daily Double">−</button><b id="dCount">1</b><button id="dPlus" aria-label="Flere Daily Double">+</button><small>0 = av</small></div>
+        <label class="chk" for="sMinus"><input type="checkbox" id="sMinus">Minuspoeng for feil svar</label>
+      </div>
+    </div>
+    <div class="help">
+      <b>Slik styrer du spillet</b>
+      <span>Koble PC-en til TV-en med HDMI og trykk <kbd>Fullskjerm</kbd> (eller <kbd>F11</kbd>).</span>
+      <span>Klikk en rute for å åpne spørsmålet. <kbd>Mellomrom</kbd> viser svaret, <kbd>H</kbd> gir neste hint, <kbd>T</kbd> starter og stopper klokka.</span>
+      <span>Gi poeng med ✓ og ✗ – eller tastene <kbd>1</kbd>–<kbd>8</kbd> for riktig og <kbd>Shift</kbd> + tall for feil. Trykk igjen for å angre.</span>
+      <span><kbd>Esc</kbd> går tilbake til brettet. «Angre» oppe til høyre tar tilbake forrige rute.</span>
+    </div>
+  </div>
+</section>
+
+<style>
+.ed{width:min(1240px,100%)}
+.edh{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.ec{border:0;margin:0;padding:18px 0 0;border-top:2px solid #0f0a2018;display:grid;gap:12px}
+.ec legend{padding:0;width:100%;float:left;margin-bottom:12px;display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.ec legend label{flex:1 1 260px}
+.ec legend .in{font:800 21px var(--f);color:var(--hot)}
+.eqs{clear:both;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.eq{background:#0f0a2009;border-radius:14px;padding:12px;display:grid;gap:8px;align-content:start}
+.eq.off{opacity:.5}
+.eq .ev{font:850 20px/1 var(--f);font-stretch:112%}
+.eq.off .ev{font-weight:600;font-size:14px}
+.eq textarea{resize:vertical;min-height:3.2em}
+.imgf{display:grid;gap:6px;font-size:14px;font-weight:600}
+.imgf img{width:100%;max-height:170px;object-fit:contain;background:#0f0a2010;border-radius:8px}
+.imgf .ph{display:grid;place-items:center;min-height:72px;border:2px dashed #0f0a2033;border-radius:8px;font-size:13px;font-weight:500;opacity:.7;text-align:center;padding:6px}
+.imgf .cb{font-size:15px;min-height:40px;padding:4px 14px}
+.eq.drop{outline:3px dashed var(--hot);outline-offset:2px}
+</style>
+<section id="editor" class="ov" hidden>
+  <div class="panel ed">
+    <div class="edh"><h2>Rediger spørsmål</h2><div class="row"><button class="cb" id="edAdd">Ny kategori</button><button class="cb" id="edReset">Tilbakestill alt</button><button class="cb main" id="edDone">Ferdig</button></div></div>
+    <p>Hver kategori har seks spørsmål, fra lettest til vanskeligst. Med færre rader på brettet beholdes det letteste og det vanskeligste, og noen i midten hoppes over. Endringene lagres automatisk.</p>
+    <div id="edBody"></div>
+    <input type="file" id="imgPick" accept="image/*" hidden>
+  </div>
+</section>
+
+<style>
+#toast{position:fixed;left:50%;bottom:3vh;transform:translateX(-50%);background:#000d;padding:10px 18px;border-radius:10px;z-index:50;opacity:0;transition:opacity .3s;pointer-events:none;font-size:18px;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+</style>
+<section id="wait" class="ov" hidden><p id="waitTxt" role="status"></p><button class="cb" id="waitOut">Avbryt</button></section>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const SHAPES={"Chile":"M259,17L261,16L264,15L265,14L265,12L265,10L266,9L268,8L268,9L270,11L270,12L272,14L272,15L272,16L273,23L278,28L276,31L277,32L277,34L275,35L276,37L276,39L278,40L277,41L277,43L279,44L281,47L281,51L282,52L282,55L283,55L283,58L284,60L284,63L285,64L287,64L291,63L293,65L289,76L280,80L278,83L277,85L279,88L278,89L277,92L278,95L279,99L278,101L277,103L280,107L279,109L276,110L275,110L274,113L273,113L271,119L271,119L267,124L265,132L263,134L264,139L264,143L265,143L264,146L262,147L260,152L260,154L259,155L258,155L258,160L259,163L261,164L260,166L260,168L262,170L262,172L262,174L263,175L262,177L262,179L263,179L265,180L265,181L264,185L265,191L263,192L260,197L259,202L258,203L259,204L260,209L259,213L256,215L256,217L254,217L253,218L253,220L252,222L252,226L252,228L252,230L252,233L253,237L254,242L255,243L254,246L251,247L249,249L249,253L248,257L246,257L247,260L247,263L245,264L247,266L246,267L244,270L245,273L245,283L246,287L246,289L243,289L242,291L243,294L242,295L243,298L242,301L243,302L246,303L246,305L245,305L245,307L246,309L246,311L247,313L246,316L245,320L251,320L252,321L251,325L249,325L244,325L243,325L243,327L248,328L250,331L250,333L249,335L246,336L246,340L247,341L247,343L245,344L246,346L247,350L246,352L244,354L244,357L245,359L243,360L243,361L240,363L240,364L239,369L239,370L241,372L241,374L240,376L238,378L238,382L237,384L234,385L232,388L233,390L229,390L228,394L229,397L229,399L229,402L230,404L232,412L233,412L236,410L239,410L240,411L241,414L240,417L241,421L240,424L241,427L244,430L245,431L264,432L268,434L271,434L276,436L278,436L279,437L273,436L271,435L269,436L267,439L264,440L259,442L258,442L255,444L255,447L254,451L254,455L254,457L254,460L251,462L247,461L242,458L240,455L240,453L241,452L244,451L245,454L245,456L246,456L246,451L250,449L252,446L252,445L250,444L245,448L241,450L239,452L238,455L237,454L233,452L235,450L235,447L236,445L237,444L238,445L239,445L243,442L246,443L248,441L246,440L242,440L239,442L237,440L236,441L236,443L234,446L234,448L233,449L231,449L228,445L232,443L233,440L232,439L232,442L230,441L228,443L225,443L224,442L224,438L223,438L221,433L222,433L226,435L227,435L227,433L229,434L231,434L233,434L235,431L237,431L238,434L238,436L237,437L238,437L239,434L238,431L239,430L239,428L236,425L233,423L232,423L236,425L238,427L238,428L235,429L230,433L229,432L228,429L225,428L224,428L222,427L223,425L225,426L225,421L223,419L221,419L216,417L214,413L213,411L217,411L218,410L217,408L218,406L221,408L222,412L226,415L227,411L228,410L227,409L225,412L224,413L222,410L222,408L225,408L220,406L218,403L221,400L224,401L224,399L222,399L221,397L221,394L223,394L225,395L225,393L223,392L224,389L224,386L223,389L222,393L221,391L220,382L221,379L222,378L224,378L222,377L221,378L220,377L219,375L218,371L222,371L226,371L229,374L230,373L228,371L227,366L226,369L225,370L222,370L221,370L220,368L218,366L219,364L222,366L223,365L219,362L220,361L223,359L222,357L223,356L221,353L220,353L219,355L217,354L214,352L214,351L215,349L213,350L210,351L211,354L210,355L207,353L208,351L215,344L214,342L214,340L217,339L220,340L223,339L223,337L223,335L224,334L226,334L225,340L224,341L224,343L223,344L221,345L223,345L224,344L225,340L227,340L227,343L226,347L225,350L226,349L227,346L228,339L227,338L227,335L229,335L230,333L232,333L234,334L234,333L232,332L230,331L230,328L233,327L236,324L237,320L236,320L231,317L232,313L233,312L234,309L233,307L233,305L235,304L235,301L236,301L235,298L235,296L236,294L238,294L236,292L238,290L240,293L240,293L239,287L237,287L236,286L237,284L239,284L240,283L241,281L240,283L237,283L236,282L234,282L232,285L229,285L227,284L228,282L226,281L225,276L224,274L225,273L227,263L227,261L230,259L232,254L232,252L229,244L229,241L229,237L227,233L228,230L227,228L228,226L230,227L232,226L233,220L234,220L235,217L236,212L238,209L238,207L240,203L242,201L243,195L244,191L244,190L245,186L247,184L247,182L247,181L246,177L248,176L249,172L249,169L248,167L248,162L247,155L247,153L247,151L247,146L250,144L250,138L250,135L249,133L248,130L250,127L252,124L252,120L253,117L254,114L255,111L257,101L257,97L256,95L257,93L258,91L259,89L258,83L258,77L259,74L259,71L258,69L258,66L259,66L260,64L261,61L261,57L262,49L262,47L261,41L262,36L262,31L261,26L260,22L260,17ZM277,442L277,470L276,478L272,479L268,479L266,476L263,478L261,477L258,478L254,476L251,476L249,474L245,475L245,472L246,471L248,472L250,471L252,472L254,471L255,470L256,470L256,472L260,472L258,469L256,468L255,466L255,462L257,461L256,460L258,458L260,464L257,464L258,466L260,467L262,470L265,470L266,469L269,471L271,473L273,471L263,466L262,462L262,460L264,459L270,455L269,454L268,453L265,453L262,454L260,454L259,451L259,448L262,447L260,444L261,443L263,445L266,443L268,439L269,439L271,442L272,442L275,441ZM292,484L290,486L289,486L287,484L285,485L282,485L280,481L282,480L284,480L290,481L292,482ZM226,305L223,306L221,304L220,303L222,299L223,295L222,294L223,290L223,289L224,285L227,286L229,286L230,291L229,292L229,294L226,295L228,298L230,300L229,302L227,303ZM220,388L219,392L219,395L220,396L219,400L217,401L216,396L217,392L215,393L214,397L214,398L211,398L210,397L209,397L209,395L211,395L211,393L210,391L211,389L214,389L213,387L215,385L215,383L216,381L219,382ZM209,382L208,382L208,379L209,375L209,372L211,371L213,377L213,380ZM220,446L224,447L230,450L233,453L232,454L228,453L226,450L224,449L222,449L219,446L217,444L218,443L220,445ZM219,379L215,380L212,373L212,370L216,368L216,371L217,373ZM235,456L235,457L239,457L242,461L240,464L238,465L235,466L234,465L236,463L236,462L234,461L233,464L231,463L231,460L229,460L228,457L226,457L227,455L230,454L230,455L233,456L233,454ZM216,426L217,429L218,429L219,431L218,434L217,436L216,436L214,432L213,428L215,427ZM266,480L274,481L276,480L278,480L279,482L277,483L277,484L279,484L280,485L280,487L282,489L282,492L281,491L280,490L277,489L274,489L274,487L274,485L270,484L270,486L271,489L269,489L267,487L266,485L265,485L263,483L264,479ZM250,465L252,466L253,466L253,468L252,470L249,468L246,468L244,469L244,468L242,465L242,463L244,462L248,463ZM227,320L224,321L227,330L227,332L226,333L223,333L223,331L222,330L221,327L218,323L219,322L219,321L221,320L223,320L223,317L225,316L227,318ZM234,325L232,326L231,326L230,323L231,321L232,319L235,321L236,322ZM213,383L213,384L212,386L209,389L208,388L210,387L208,385L208,384L213,382ZM214,405L212,406L210,406L211,401L216,402L216,403ZM221,338L220,339L218,338L217,337L219,334L219,332L221,330L221,334L222,336ZM254,479L255,480L259,479L261,482L259,484L258,484L257,482L256,483L254,482L254,481L252,479L250,480L249,478Z","Kroatia":"M13,134L38,144L47,135L78,138L92,119L118,140L127,136L139,142L158,140L153,108L182,96L185,71L183,53L213,40L218,32L234,30L239,13L255,17L274,27L290,47L329,82L345,87L362,101L414,104L432,88L452,85L447,96L456,117L453,124L465,133L461,148L487,163L492,174L471,171L465,178L468,197L461,209L447,208L432,185L401,179L377,178L362,185L352,176L340,180L306,174L288,162L278,171L256,169L237,193L215,172L195,173L191,222L223,255L230,285L261,320L272,335L302,365L318,373L319,389L347,419L343,430L306,400L287,379L245,362L212,365L208,349L172,320L140,280L169,279L153,266L129,240L122,228L123,198L118,185L93,159L74,155L67,176L45,213L36,213L17,182L8,138ZM266,424L303,427L311,433L274,433ZM311,409L269,410L244,399L267,399L270,404ZM277,393L253,391L250,380L282,384ZM115,197L104,199L84,183L95,168ZM146,271L144,274L123,254L109,229L122,240L150,270ZM88,234L82,233L73,201L72,177L77,175L86,198ZM414,473L420,487L363,446L343,442L316,427L299,422L313,421L355,440L350,435L364,441L403,469Z","Hellas":"M65,253L66,261L75,270L73,275L60,272L56,263L50,267L55,255L60,256L62,246ZM80,293L76,303L65,290L69,285ZM69,236L62,238L66,222L71,223ZM35,178L36,182L24,175L11,156L22,150L27,155L22,160L28,175ZM221,212L224,219L246,231L259,232L269,264L273,268L285,269L286,278L281,282L265,271L256,252L240,251L234,248L232,241L212,223L199,218L190,218L206,208L215,206ZM296,92L289,94L282,89L288,78L293,79ZM201,406L194,407L195,393L203,402ZM430,456L428,460L424,447L433,431L429,445ZM417,369L424,361L435,357L440,359ZM339,352L334,355L329,345L338,336L342,339ZM411,293L422,296L423,300L412,305L397,299ZM366,313L370,305L384,303L376,310ZM309,297L307,301L293,287L297,280L307,286ZM370,264L365,268L358,261L364,255L356,239L365,237L374,241L373,258ZM388,185L397,206L386,210L374,207L356,194L360,188L366,188L374,182L384,181ZM333,138L329,150L312,147L312,136ZM467,424L460,422L460,407L471,395L489,389L481,415L474,416ZM245,451L255,451L268,456L271,463L293,459L309,460L315,464L335,467L350,464L351,478L366,473L374,473L381,466L378,484L355,486L320,490L298,492L293,481L279,477L247,471L233,472L228,459L231,449L235,452L239,443ZM383,10L397,19L399,33L383,46L383,67L367,83L357,75L323,68L315,64L297,74L280,67L258,84L240,82L239,87L246,97L246,106L255,107L265,113L272,126L262,116L243,110L238,116L252,128L250,139L244,135L235,120L221,117L224,131L235,139L233,142L220,137L215,121L192,107L189,101L193,93L177,100L178,110L174,128L175,134L189,151L193,163L203,173L214,188L216,196L210,201L204,199L207,190L197,185L189,190L196,206L201,206L187,216L175,216L185,223L212,233L218,242L229,245L236,255L252,260L255,270L256,300L252,302L230,279L208,283L200,288L206,294L209,307L217,308L225,319L207,327L203,319L185,309L182,312L197,349L202,366L200,375L207,388L197,383L185,365L176,365L169,380L169,388L163,384L163,371L146,348L139,351L136,368L127,359L119,344L119,336L125,328L118,312L105,303L102,296L94,290L103,278L109,266L123,267L132,256L139,257L156,266L173,272L187,281L193,283L192,276L204,275L206,267L194,265L166,249L155,255L140,250L113,257L105,245L103,253L93,252L86,233L74,222L74,214L90,217L93,206L74,208L57,190L47,185L41,169L31,157L42,162L48,151L52,151L48,138L67,128L76,104L84,100L88,91L84,74L118,73L130,67L138,55L155,52L170,55L182,50L184,40L193,38L206,39L211,35L233,35L255,29L257,24L282,22L285,29L296,37L300,34L316,40L323,45L353,39L360,40L372,35L373,25L368,13L376,8Z","Island":"M405,118L422,113L435,102L447,103L433,112L424,130L428,137L442,141L443,155L436,168L440,170L456,167L459,178L452,190L466,183L476,185L483,194L490,196L488,209L482,213L489,220L484,231L492,236L491,247L480,252L480,265L467,281L456,278L453,289L452,304L445,312L428,324L407,328L382,343L363,363L356,368L312,380L304,383L301,396L292,405L266,414L240,411L216,401L197,399L184,386L188,374L180,381L167,374L151,361L142,369L101,370L88,372L84,353L86,346L95,355L115,347L125,334L133,314L119,322L122,314L119,302L135,290L132,288L112,300L103,290L107,281L96,273L85,273L57,269L42,277L34,277L27,265L34,259L42,260L68,255L80,249L122,246L127,231L115,238L99,234L96,227L124,203L117,199L103,200L100,194L77,189L33,208L18,199L8,198L13,187L21,186L35,194L28,185L23,170L32,169L45,179L60,171L41,168L36,160L49,157L39,144L40,136L53,141L46,133L56,124L70,134L72,146L90,144L90,158L98,154L97,136L81,127L75,120L79,116L95,115L87,106L67,106L78,95L98,96L110,110L119,115L134,134L144,141L139,147L148,157L141,177L132,174L146,189L143,202L151,206L156,223L164,191L173,181L186,190L190,174L190,140L197,133L205,138L212,151L224,168L231,164L230,145L234,135L242,133L255,124L261,125L275,147L283,156L288,172L291,162L281,133L282,126L299,128L315,148L333,121L347,130L363,122L365,113L360,94L373,86L385,87L397,104L398,112Z","India":"M14,225L19,223L23,224L23,218L24,217L29,218L37,218L39,220L44,219L45,218L53,215L53,218L55,219L61,216L59,214L61,211L58,204L54,198L54,193L48,192L45,189L45,186L46,183L46,179L45,177L39,176L36,174L35,173L37,166L42,160L46,154L50,150L54,152L55,155L58,156L63,154L69,153L74,152L75,148L79,143L82,137L91,132L94,126L96,121L98,115L105,112L107,110L107,106L109,104L114,97L119,94L117,92L118,86L117,82L117,80L120,77L129,73L130,71L128,69L124,67L121,67L119,66L119,62L114,61L113,57L110,55L108,52L110,49L111,47L108,45L108,42L112,40L112,38L108,37L107,35L108,34L105,31L105,29L108,25L113,22L124,25L128,25L132,27L136,28L141,24L144,24L148,23L150,23L153,20L157,18L158,16L170,8L174,9L173,13L178,25L178,26L184,27L188,31L189,33L185,36L186,47L191,53L191,56L193,58L193,63L193,67L190,69L188,69L186,67L184,65L179,66L181,72L185,77L184,81L186,83L185,86L185,89L189,89L191,87L195,93L198,96L202,96L207,99L209,100L209,103L217,106L221,109L222,111L220,111L214,116L212,119L210,125L209,129L208,131L207,136L212,140L214,139L224,145L227,148L235,153L238,152L245,157L249,157L250,160L259,162L261,161L267,162L272,160L280,164L281,168L291,174L296,172L298,173L298,176L300,176L303,175L309,177L314,179L319,177L320,179L323,181L325,180L329,180L333,179L335,180L336,179L338,174L337,170L335,167L335,162L337,155L337,153L337,152L345,149L348,151L349,153L347,160L349,163L347,166L349,170L354,172L357,172L364,174L369,174L373,171L376,173L379,173L388,173L390,172L394,173L401,171L400,168L401,164L400,161L396,161L393,159L394,155L399,156L404,154L406,154L410,152L411,148L414,147L418,143L419,140L422,139L427,138L430,136L437,130L442,127L444,129L448,130L453,132L455,131L457,129L465,124L468,128L470,129L466,131L467,134L471,131L474,137L471,140L469,143L470,144L474,142L477,144L482,144L486,147L486,152L480,156L479,158L479,161L482,166L481,167L479,166L477,164L475,163L469,164L465,165L463,168L456,174L450,176L449,179L449,184L450,186L448,189L448,191L445,196L442,198L441,201L444,204L442,209L437,217L434,225L427,223L424,223L422,222L421,223L423,229L422,238L421,240L419,240L419,242L417,245L419,252L418,254L417,254L415,258L414,258L411,256L409,258L408,246L406,242L405,235L404,228L402,228L399,228L399,232L396,235L396,239L394,241L392,240L391,237L389,239L388,234L386,230L387,224L389,221L392,221L394,220L398,219L399,217L401,216L404,207L407,208L408,207L406,205L401,202L391,203L388,202L374,202L365,200L364,188L363,184L361,183L360,187L356,187L353,184L351,180L350,180L351,183L346,182L343,178L341,177L342,181L337,186L336,189L339,191L342,195L345,196L347,196L348,199L350,200L349,202L347,202L342,202L340,207L337,207L335,212L337,214L340,214L341,216L347,218L346,223L344,229L347,233L347,236L350,237L349,240L350,247L352,253L352,256L351,261L352,264L350,264L349,263L347,265L346,263L347,258L345,256L344,261L344,264L342,265L340,262L339,265L336,263L338,257L338,256L334,261L330,264L320,267L317,271L316,274L318,281L315,285L315,287L311,290L307,294L296,298L295,295L294,295L290,297L289,299L292,298L294,299L290,301L283,308L282,309L278,315L272,322L265,326L257,334L254,336L247,339L244,342L242,345L244,348L242,351L234,355L228,355L226,355L224,361L221,365L219,365L218,363L216,363L212,364L210,366L207,372L206,376L208,385L208,388L207,391L209,397L210,403L208,399L207,401L211,405L209,416L208,420L205,424L203,428L201,435L202,437L201,439L202,438L203,441L203,455L196,455L193,458L193,460L189,466L188,469L190,471L194,472L189,473L180,475L176,479L175,485L174,487L169,490L165,492L162,491L156,487L150,479L148,474L146,470L145,462L146,463L147,468L148,468L146,462L144,459L144,457L140,448L136,438L133,432L128,427L124,418L121,410L118,397L116,394L115,386L108,376L107,372L105,371L107,371L104,367L100,360L98,353L96,341L95,335L95,333L92,325L91,317L90,315L92,310L92,307L90,310L89,305L92,305L89,304L89,301L88,300L87,296L87,291L90,283L90,278L89,273L87,272L86,269L88,267L86,267L89,265L93,263L85,263L86,260L87,259L84,258L85,255L89,254L86,253L83,254L79,253L81,255L80,258L77,261L79,262L80,264L80,266L76,273L69,276L66,278L60,280L55,280L51,278L44,272L40,267L31,258L28,255L27,251L30,251L32,253L36,251L41,250L44,248L47,248L51,241L51,239L49,242L48,241L41,243L38,245L31,243L25,240L22,237L18,230L19,229L24,226L19,227L17,230L15,230Z","Italia":"M59,66L63,68L77,63L85,66L92,62L97,54L95,50L105,40L108,42L108,50L115,57L121,59L120,63L126,71L129,69L128,60L136,48L136,39L142,38L145,47L149,48L160,44L163,51L167,50L163,38L165,32L168,31L177,35L175,29L177,19L186,20L188,23L197,22L201,15L215,12L223,13L237,8L236,15L244,27L271,34L289,36L278,49L287,54L282,60L286,64L285,71L290,74L296,81L290,83L292,81L287,74L281,77L272,74L266,80L248,89L248,85L240,90L238,100L244,110L249,113L244,121L240,120L239,125L241,139L244,149L255,160L262,164L276,175L283,179L289,189L293,199L300,222L306,231L319,243L330,252L340,258L348,259L368,257L375,259L374,266L366,272L365,277L369,281L388,290L407,298L420,308L436,316L439,321L449,329L454,336L455,341L450,354L441,349L433,333L420,332L412,328L410,323L401,325L392,340L387,352L390,362L397,365L407,374L408,385L409,391L407,394L402,394L395,396L388,403L388,417L379,424L371,438L359,438L357,433L357,427L363,422L366,414L365,408L368,404L376,402L376,393L373,390L370,375L364,363L358,347L355,344L345,343L333,335L334,329L331,321L326,316L312,319L316,313L310,309L303,309L295,295L291,290L285,290L274,287L268,289L260,282L253,279L238,263L233,257L224,251L218,241L206,235L201,236L202,230L194,220L189,217L186,211L179,209L180,201L177,190L173,183L170,167L163,159L152,155L137,145L119,140L112,143L103,154L95,164L83,170L75,171L75,167L81,156L80,152L71,154L63,150L55,144L53,135L59,125L58,120L49,115L45,106L53,105L61,100L63,92L51,77L51,72ZM246,259L246,259L246,259ZM248,165L248,165L248,165ZM354,425L351,432L342,444L338,459L340,469L345,478L339,483L338,492L327,491L317,487L312,480L305,474L297,474L278,463L271,458L263,454L255,454L249,449L246,443L250,433L256,427L262,433L267,431L271,427L277,427L289,435L293,436L302,433L310,434L317,433L329,427L338,428L352,422ZM149,306L155,321L154,326L149,334L151,342L148,375L147,383L144,385L136,381L129,380L128,389L123,395L115,394L107,382L106,369L109,357L112,353L107,350L109,333L105,323L99,317L100,305L103,307L112,307L121,303L127,296L135,289L143,294L149,300Z","Japan":"M282,214L282,210L280,210L281,206L285,202L284,208L287,208L285,212ZM214,302L212,304L208,302L212,297L215,296L213,299ZM127,397L124,397L123,394L125,393L128,395ZM117,351L115,352L115,344L118,344L119,349ZM103,300L100,300L102,294L104,292L105,296ZM88,338L92,339L93,341L90,343L88,342ZM392,47L397,48L405,52L411,52L422,41L422,44L418,54L417,57L422,70L425,71L429,68L432,68L428,70L425,73L422,73L416,77L408,80L399,79L395,81L387,89L383,97L382,103L380,105L365,98L352,90L343,91L335,96L329,90L325,90L322,96L324,100L327,102L330,102L338,111L335,112L328,110L325,114L323,118L318,121L315,117L317,108L316,104L313,100L312,95L313,88L318,85L324,79L325,77L323,74L323,70L325,69L331,72L338,73L341,73L343,68L343,61L348,50L348,43L350,37L351,31L350,24L347,18L349,11L354,8L364,19L369,28L373,32L381,39ZM139,318L143,319L147,317L149,318L149,321L146,326L153,327L152,330L154,332L155,337L150,343L146,351L144,359L144,364L142,371L136,370L137,374L133,378L129,380L131,374L129,367L131,364L128,363L126,369L128,374L127,376L119,373L118,371L121,370L122,366L119,362L119,355L121,353L124,349L128,342L125,341L126,337L123,331L120,329L118,330L119,336L122,336L122,340L120,341L116,338L110,343L112,339L109,336L109,332L112,335L115,336L113,332L107,327L108,324L112,325L112,322L116,320L118,319L122,318L125,313L129,311L134,312L136,317ZM202,303L208,303L208,308L210,313L203,318L200,322L199,327L194,322L188,321L181,324L177,332L175,333L175,337L172,339L168,339L169,335L165,335L164,332L165,326L163,325L163,323L157,325L168,316L171,309L175,307L178,311L187,309L188,306L187,303L189,303L194,301L197,300ZM340,122L344,121L343,129L344,142L348,146L351,151L355,164L355,173L353,181L348,185L346,190L345,200L337,201L334,206L334,211L336,223L335,235L331,239L328,248L327,254L328,259L333,267L328,268L324,272L324,278L322,280L316,284L314,287L312,284L312,277L317,271L315,268L312,268L311,273L308,275L310,278L308,281L305,277L300,278L297,282L298,286L296,291L293,294L290,292L291,285L293,284L290,282L287,283L282,288L279,294L275,293L266,293L256,295L261,292L261,290L256,290L253,289L252,283L249,285L246,292L247,295L253,298L252,301L246,303L242,305L233,319L229,321L224,320L219,311L218,309L217,302L223,297L222,293L216,294L210,290L207,290L199,292L195,296L184,298L178,302L175,301L168,303L164,300L160,303L158,313L150,308L145,308L140,310L136,308L133,310L133,303L135,299L142,299L147,294L152,291L167,277L169,274L174,272L180,271L183,273L187,272L192,273L199,271L204,269L213,268L219,266L220,267L220,270L222,272L229,272L233,270L237,266L235,260L238,254L242,251L249,242L250,236L250,230L252,226L262,222L262,224L258,228L254,231L255,239L258,241L262,241L265,236L273,234L282,230L286,225L289,221L293,214L300,210L303,206L305,200L307,195L311,187L313,178L316,174L316,165L314,161L310,160L313,158L316,150L314,143L316,139L321,136L322,132L322,128L323,126L328,127L329,135L331,136L334,134L338,135L341,129L339,126L331,128L332,121L334,119ZM80,480L78,482L72,484L73,487L71,488L71,491L68,492L70,484L74,481L73,479L76,480L80,474L82,476ZM104,444L102,446L98,443L101,441L105,440L109,437L108,440L104,443Z","Madagaskar":"M340,20L344,27L354,42L355,49L358,60L362,76L364,100L367,108L371,115L372,123L370,132L363,144L357,138L352,126L347,126L344,130L346,148L350,154L351,162L347,170L348,174L344,176L340,181L337,193L339,204L338,212L334,228L329,244L324,256L315,286L309,304L300,336L294,354L286,374L279,405L275,420L273,429L267,442L264,455L260,463L256,470L245,477L234,477L226,479L204,492L190,491L180,483L164,479L161,475L154,471L148,454L142,447L141,424L143,416L138,400L132,393L128,374L128,362L130,352L134,347L136,337L143,333L148,326L150,319L161,301L164,293L166,285L168,267L161,254L161,242L156,234L154,226L152,205L151,201L152,194L167,170L167,155L169,153L183,151L194,143L198,146L207,145L210,138L227,136L231,142L235,141L232,135L237,128L250,118L254,118L255,126L259,120L258,115L264,108L266,102L269,99L271,103L269,110L272,109L281,97L287,98L282,94L281,88L288,73L285,70L285,65L290,61L297,65L302,59L309,55L315,49L319,34L315,22L319,21L329,8L333,10Z","Mexico":"M8,94L46,91L45,95L105,117L150,117L150,109L178,109L183,115L185,116L193,124L197,127L202,130L204,133L206,139L206,142L209,148L211,150L216,153L223,156L229,160L232,159L235,156L236,152L238,148L239,146L245,144L247,145L253,146L256,145L259,146L260,148L265,152L265,153L271,159L272,163L276,169L276,172L281,177L285,183L289,186L289,190L290,195L293,200L295,206L301,208L302,209L307,211L309,212L316,213L320,214L323,216L327,215L325,221L322,227L321,231L318,242L318,249L317,261L317,268L315,273L317,282L320,287L324,291L322,296L322,293L323,291L320,288L317,283L319,291L321,294L326,304L327,307L334,315L338,320L340,329L345,334L346,337L348,339L358,340L361,342L364,343L368,349L374,348L384,344L391,345L395,344L397,341L402,340L409,340L411,341L410,342L412,344L416,344L420,341L418,337L425,332L429,329L429,322L432,319L433,317L433,308L435,301L438,299L443,296L458,294L465,291L468,291L470,290L484,293L485,292L483,291L486,290L488,291L491,294L492,298L491,303L487,307L485,309L482,314L481,316L481,320L477,324L478,325L482,325L480,328L478,329L478,330L480,330L478,338L477,341L476,344L475,347L472,343L472,338L469,340L468,344L464,344L463,347L460,352L458,353L456,352L454,352L454,355L425,355L425,364L418,364L421,366L425,371L429,373L430,377L434,379L433,384L413,384L406,396L405,398L407,400L406,405L406,407L405,409L396,399L390,394L381,387L378,384L371,380L370,381L374,383L377,385L369,382L366,382L367,380L364,380L362,378L360,380L364,381L359,382L353,385L348,387L341,390L337,391L332,390L326,386L317,386L311,382L305,380L301,376L292,374L286,373L281,370L268,365L256,357L252,353L249,352L246,352L238,351L226,346L222,341L219,338L211,333L208,332L202,330L200,325L197,323L194,318L192,314L191,311L193,309L197,308L196,305L194,305L198,299L198,293L194,290L191,284L191,278L189,273L185,269L182,265L179,263L176,259L174,256L171,251L168,249L157,241L161,243L161,241L156,240L154,238L153,235L150,232L153,231L152,230L148,228L142,224L141,222L137,223L139,219L137,220L134,221L131,219L131,213L134,209L133,204L130,201L126,201L123,198L123,195L117,193L114,190L112,184L113,181L110,180L107,180L104,179L101,176L98,171L95,170L91,163L87,160L86,155L84,154L83,150L81,147L78,142L77,136L73,130L72,127L72,122L73,120L70,118L64,117L64,114L59,111L58,113L56,114L49,109L43,106L45,111L44,113L44,120L46,124L48,132L48,137L49,141L52,145L55,147L61,152L65,158L66,161L68,161L69,163L71,164L72,169L76,170L77,174L78,181L81,184L85,187L87,193L90,195L90,197L92,199L92,202L95,204L93,200L93,198L97,201L97,204L100,212L101,218L103,222L105,222L107,229L110,232L111,235L110,239L111,243L113,245L116,247L117,243L121,246L126,253L127,255L129,256L131,258L130,263L126,267L123,268L120,266L119,261L116,256L112,254L105,247L99,243L95,239L93,240L92,237L89,234L88,231L89,223L87,215L84,210L79,208L73,204L72,201L71,197L69,200L67,200L64,201L60,197L58,196L56,194L51,192L49,188L42,183L41,181L49,182L53,180L53,182L56,184L55,178L57,170L56,167L53,165L47,158L42,153L39,152L31,146L29,142L29,136L26,134L25,127L21,124L21,119L15,113L16,107L12,105L11,101L9,98Z","Norge":"M292,102L284,103L287,108L287,114L284,120L282,123L286,126L282,131L267,125L263,125L257,122L254,124L254,138L250,147L241,142L232,150L229,161L227,164L223,166L222,170L227,180L226,184L218,196L211,207L212,214L205,219L197,221L199,232L197,239L196,252L191,265L183,278L190,283L191,293L188,299L178,297L173,298L168,301L160,314L161,317L158,324L161,334L159,337L159,348L162,358L162,362L160,377L167,383L171,389L168,399L162,400L163,404L166,415L167,418L166,423L165,429L160,435L157,436L155,442L153,445L154,454L153,462L152,465L149,466L148,462L148,460L139,457L137,451L136,439L135,445L133,447L133,454L129,463L128,462L124,464L121,459L122,463L121,464L116,467L117,469L110,476L104,484L98,488L87,492L83,491L80,492L78,488L77,488L76,491L73,489L74,485L70,485L65,482L60,477L57,471L57,464L58,462L66,467L70,463L66,464L63,461L64,457L64,454L69,447L69,447L62,452L57,454L54,458L51,458L51,456L52,449L53,443L56,441L61,443L68,437L62,439L60,436L66,428L66,425L72,419L73,421L72,427L75,421L77,416L70,419L67,421L63,427L62,430L60,432L56,438L52,442L50,442L51,437L52,433L52,429L56,430L59,428L55,427L52,423L51,417L57,413L52,414L49,410L49,399L50,398L57,399L64,397L71,398L76,396L81,402L80,398L88,395L85,391L84,395L79,395L74,394L74,391L72,396L66,395L59,396L54,397L49,392L49,387L54,385L51,383L48,377L48,371L56,371L65,375L72,374L76,372L66,373L56,370L51,369L50,367L51,363L54,363L57,358L63,354L66,356L73,354L75,352L66,354L68,348L76,347L84,348L87,350L91,348L88,348L88,345L92,344L97,343L96,342L86,344L84,343L76,344L76,341L80,336L86,333L89,331L97,331L99,334L105,340L105,338L98,329L100,324L104,323L105,320L101,319L102,316L109,312L113,314L113,318L116,315L122,313L125,318L126,321L132,318L138,318L137,315L138,313L144,309L148,306L145,303L149,299L147,298L141,302L143,305L141,307L132,314L127,317L125,316L123,310L120,311L120,307L124,302L127,296L130,293L135,284L139,282L141,279L146,275L150,273L151,270L147,272L147,267L150,264L160,257L162,260L166,260L172,251L166,256L160,253L160,250L163,240L170,227L174,227L170,222L179,219L184,219L189,214L188,213L179,217L175,217L174,209L176,201L183,195L188,195L184,192L183,190L187,188L190,182L196,181L201,179L211,179L211,177L202,176L196,176L196,175L200,167L204,163L212,168L214,173L213,169L215,166L210,165L208,160L209,156L205,159L201,159L201,154L205,148L211,149L214,146L210,146L209,143L215,139L220,136L222,145L224,151L224,146L226,142L224,140L223,134L226,130L230,129L233,131L244,128L242,126L239,127L229,126L228,124L230,120L234,117L237,117L242,112L244,103L246,99L253,97L252,89L256,83L259,88L261,89L265,89L261,84L262,81L266,79L267,74L270,70L277,68L278,69L277,85L278,81L280,72L283,64L287,61L288,65L286,80L283,88L285,87L290,80L294,81L291,76L291,66L292,63L297,63L300,64L302,59L304,58L312,67L312,59L310,56L304,51L303,48L306,47L310,48L313,46L317,45L318,47L320,44L324,42L328,45L330,54L333,59L335,58L333,54L335,48L339,41L345,37L349,28L351,26L348,21L355,12L356,12L364,20L367,17L372,19L364,34L362,44L360,49L361,54L363,53L366,48L367,43L375,30L379,23L383,17L386,15L387,19L384,28L386,30L385,40L391,35L394,25L396,22L400,21L395,15L400,8L409,10L413,14L413,19L411,22L406,26L407,28L410,26L409,46L410,48L411,39L413,36L416,24L420,19L424,19L428,25L432,26L435,29L439,26L441,30L441,34L447,35L452,41L452,46L445,50L442,53L437,55L419,52L419,55L432,60L432,69L435,71L440,71L441,66L443,67L444,72L445,68L451,69L452,77L451,80L447,80L441,76L440,83L438,86L428,90L425,99L422,103L420,96L426,86L427,83L424,74L413,67L407,60L405,56L400,57L393,63L387,62L384,63L380,69L376,75L372,93L372,104L369,108L366,109L363,114L361,119L359,121L342,112L340,116L334,119L320,116L318,110L307,92L302,91L298,95L299,102L293,100ZM336,21L335,24L330,32L326,34L323,33L319,35L316,33L313,29L319,29L320,26L327,25L328,26L332,21ZM187,135L190,135L189,138L185,142L182,142L177,146L176,142L180,139L182,136ZM208,106L210,113L210,118L208,120L203,120L200,117L197,119L195,116L197,111L201,112L202,107L205,108L205,103ZM271,56L272,58L274,57L276,60L272,67L269,68L264,75L263,78L255,80L252,76L255,75L256,70L262,69L262,64L266,57L267,57L268,51L270,48ZM243,77L245,80L248,79L251,81L252,86L250,89L250,95L244,97L243,95L238,102L232,100L235,97L235,88L237,86L241,87L239,83L243,80ZM216,122L221,117L222,110L225,109L228,116L228,119L223,123L219,130L216,129L211,133L210,130L205,134L203,133L199,138L193,138L193,135L198,129L206,127L211,120L213,109L211,107L212,102L218,91L221,90L222,94L217,102L218,107L219,115Z","Vietnam":"M319,70L314,71L310,74L301,78L299,86L293,89L290,88L285,89L278,88L280,97L274,104L273,112L262,121L256,123L251,135L250,145L245,156L253,171L259,177L264,180L272,190L272,197L280,209L292,219L294,224L305,232L311,238L314,243L320,243L334,261L341,270L345,274L349,286L354,295L354,301L357,310L361,323L359,323L360,342L364,352L365,364L362,359L358,362L361,371L358,370L358,383L356,388L357,392L355,396L352,396L351,405L345,405L342,409L337,410L328,417L323,419L320,424L315,425L303,432L296,435L291,431L288,426L287,433L285,435L280,430L276,432L280,433L281,438L271,438L280,441L281,444L275,452L271,449L261,440L263,443L273,453L275,459L269,461L263,458L254,449L251,447L260,458L263,463L262,467L241,476L235,486L229,491L218,492L222,487L219,485L219,473L220,460L222,453L228,450L226,445L221,444L219,441L215,442L207,434L212,431L221,430L227,424L226,419L235,420L237,417L249,416L252,420L255,419L262,422L262,415L252,406L252,395L257,391L267,393L270,393L270,385L279,384L281,382L286,381L293,374L299,373L301,375L304,371L306,366L303,350L307,337L299,315L300,307L302,304L305,296L303,287L309,278L306,273L299,268L294,262L294,259L300,256L301,252L295,249L286,242L283,236L280,239L274,232L272,222L265,214L257,207L247,196L244,188L240,183L236,181L228,173L230,166L225,164L216,161L197,148L191,146L191,143L196,139L195,132L202,132L211,134L217,129L223,121L222,116L216,114L213,109L205,106L212,100L200,91L195,90L182,98L177,95L166,91L158,79L161,68L161,65L157,60L153,65L149,57L137,44L135,41L138,38L144,29L147,29L157,34L163,38L172,28L177,34L182,27L191,36L193,35L195,28L200,26L205,30L210,26L215,26L219,23L221,15L234,8L241,14L242,17L252,22L257,21L263,21L265,24L274,23L281,27L279,32L275,34L274,40L277,46L278,55L280,54L288,57L294,63L299,67L313,66Z","Spania":"M480,261L492,262L492,265L484,281L477,285L466,280L465,275L460,272L455,276L450,269L466,258L480,252ZM292,76L293,81L306,85L304,94L311,94L324,100L331,101L338,108L349,107L358,114L384,114L387,106L411,114L414,119L417,127L425,123L438,131L444,128L461,132L462,129L473,125L483,127L486,134L481,136L484,152L475,161L448,176L439,186L420,190L399,197L387,209L394,214L383,220L374,234L357,256L348,274L347,279L352,297L359,305L368,311L358,320L346,327L335,341L334,349L329,362L333,366L329,369L309,370L298,378L292,385L286,399L277,409L272,405L261,406L254,410L236,408L229,410L214,408L194,410L182,420L172,420L163,424L156,437L146,443L130,435L125,428L121,416L116,409L121,401L116,404L113,399L98,387L86,386L78,388L74,368L76,362L86,348L92,346L95,339L89,340L80,326L83,314L91,304L93,297L87,293L82,283L80,277L73,267L89,266L92,264L97,249L92,243L93,240L100,233L99,230L100,218L99,206L96,200L105,189L116,181L123,173L116,166L111,166L110,156L108,152L92,152L88,150L85,155L78,158L67,155L58,155L52,159L47,155L50,148L47,142L35,146L25,152L22,152L21,144L29,135L24,135L27,128L24,125L24,116L17,119L16,115L20,108L15,107L8,99L10,88L22,80L35,80L46,75L45,67L55,61L67,57L74,59L83,66L91,69L97,67L128,66L137,64L144,67L157,69L165,71L188,76L196,76L212,71L223,70L230,74L244,78L250,74L261,76L271,80L284,79Z","Sverige":"M273,419L269,423L268,430L270,432L268,433L267,437L264,438L262,441L261,445L258,446L260,441L257,436L258,434L258,427L264,419L269,419L270,416ZM232,465L230,464L230,457L234,448L235,447L240,434L241,434L236,450ZM149,382L150,386L153,385L154,382L155,374L153,364L156,361L158,355L161,354L167,348L167,341L168,336L168,333L164,322L163,318L170,317L173,306L168,300L161,294L163,279L164,274L161,264L160,252L162,249L159,239L162,232L161,228L169,215L175,211L180,210L190,213L193,207L192,196L185,191L193,178L199,164L200,151L201,143L200,131L208,130L215,124L214,117L221,106L230,94L230,90L225,78L226,75L231,73L233,70L236,58L245,49L254,55L259,45L258,31L262,29L268,32L273,32L288,38L292,33L287,30L290,27L293,21L293,14L290,9L298,8L302,11L303,14L320,31L333,37L338,43L339,48L342,48L347,56L345,59L345,70L344,77L348,78L349,82L347,88L347,93L352,104L350,113L348,117L347,121L349,129L351,131L353,137L355,144L351,145L348,143L340,145L338,147L332,142L329,145L326,143L324,152L319,155L318,159L313,160L313,166L311,165L314,169L311,175L306,183L309,186L310,193L313,196L312,199L304,207L300,218L295,221L291,226L287,227L283,233L280,231L280,234L278,232L276,237L272,241L269,240L270,242L265,243L264,247L261,249L264,250L263,253L260,255L254,255L255,259L254,261L256,263L253,267L249,269L246,267L246,273L250,276L248,279L246,289L247,295L243,294L242,299L242,305L243,308L243,320L244,324L244,328L245,330L248,330L250,334L255,332L256,334L260,339L265,343L264,346L268,348L271,353L271,359L265,365L259,370L255,372L258,373L264,370L266,373L262,374L260,379L253,384L247,387L245,390L239,394L228,393L227,394L236,396L238,399L234,401L236,407L235,409L235,416L232,420L234,429L231,436L232,442L229,453L226,459L223,467L221,470L217,468L212,469L208,468L203,469L203,472L200,472L194,478L194,481L196,487L194,491L188,490L180,492L173,490L174,482L174,479L168,469L167,465L170,466L172,466L169,460L173,460L173,455L170,454L168,449L165,447L161,437L160,431L158,431L157,424L154,422L154,415L151,414L150,410L149,403L146,403L147,399L146,387L145,383L146,380Z","Thailand":"M206,12L207,14L211,10L214,11L220,19L215,31L216,34L222,39L233,36L241,38L240,45L243,57L239,69L236,76L238,80L238,88L231,104L237,107L247,99L256,93L259,88L264,87L271,83L277,88L285,92L287,96L289,93L299,89L302,82L307,79L307,76L313,76L326,80L331,82L340,96L343,100L353,108L355,113L354,120L353,135L356,141L360,145L363,151L374,157L374,162L381,166L381,173L378,177L377,185L379,191L376,205L367,211L364,215L360,210L354,208L343,210L337,209L324,210L317,208L304,211L295,217L289,227L283,233L283,236L276,237L276,245L281,254L282,265L290,273L288,279L289,284L296,297L291,291L290,287L285,281L283,284L273,276L267,270L257,265L248,267L237,265L233,267L230,264L232,249L233,241L223,238L210,239L203,243L202,247L205,253L201,265L203,276L202,282L197,289L196,295L190,305L187,316L186,323L180,334L176,342L177,346L176,361L180,371L179,376L183,377L194,374L197,375L199,381L201,395L206,403L207,400L211,408L217,434L220,441L216,439L214,431L211,431L212,425L207,425L209,432L216,442L221,443L228,449L235,453L244,451L250,453L254,456L260,465L269,473L268,477L264,481L262,486L255,487L252,483L242,487L238,492L234,488L237,482L236,473L230,473L228,467L222,466L213,463L211,459L208,459L206,466L198,456L193,452L193,445L188,441L190,437L182,437L180,430L176,425L173,425L172,420L164,414L161,408L157,405L152,411L148,409L146,399L146,392L149,385L151,375L154,366L157,357L161,346L163,338L163,331L177,316L186,300L190,294L185,281L183,269L177,263L174,251L176,247L175,231L168,220L157,210L147,195L145,182L157,176L157,164L158,154L165,150L167,144L165,142L161,146L154,132L153,124L147,118L132,100L129,95L130,92L127,80L121,78L119,72L122,73L131,69L129,58L133,52L133,41L138,34L139,31L146,33L154,32L168,30L170,27L171,21L177,18L181,20L187,16L185,10L191,12L199,8Z","Egypt":"M492,466L384,465L276,466L278,459L273,457L269,465L232,466L125,465L19,466L19,148L12,116L8,102L15,90L19,75L15,62L14,49L26,34L29,40L35,41L55,36L109,47L121,55L132,56L138,60L160,62L178,72L185,73L196,68L216,54L228,53L235,44L241,43L255,38L241,45L247,46L259,43L261,37L266,38L279,44L294,40L304,49L294,42L289,51L299,55L302,61L311,53L322,62L343,57L346,61L353,59L365,59L374,56L386,50L388,55L404,102L414,135L407,144L402,168L396,186L394,201L387,213L380,210L368,200L362,190L348,176L346,167L341,153L333,144L327,133L321,112L313,128L314,132L321,139L324,148L323,157L334,176L346,193L360,207L360,220L366,232L370,235L374,245L376,262L380,267L391,290L400,305L425,358L437,372L449,382L439,382L438,389L438,403L445,425L454,434L467,438L474,449L490,461Z","Storbritannia":"M263,426L255,430L247,436L240,435L235,430L230,428L223,429L227,425L219,422L213,422L206,426L200,423L196,416L201,411L219,402L225,397L229,388L227,385L228,381L226,372L220,373L211,377L212,373L218,368L220,364L226,359L234,355L238,355L246,353L252,357L251,351L253,350L257,353L253,346L257,336L254,335L254,329L257,327L258,317L251,319L247,315L240,304L240,300L243,290L248,284L254,282L244,282L235,286L230,290L225,290L221,288L216,291L208,287L205,294L200,287L199,281L202,281L204,273L211,258L210,253L206,249L206,240L208,237L214,237L207,232L201,235L197,240L197,235L199,229L193,235L193,243L189,263L186,265L183,262L186,250L190,244L187,243L187,232L193,211L198,199L186,210L181,208L178,202L174,201L184,195L181,192L188,183L189,177L183,170L184,164L188,162L184,156L187,145L199,145L193,138L194,128L203,127L201,123L201,114L205,111L210,115L216,112L218,114L224,112L243,109L253,108L252,118L249,124L229,142L228,147L233,149L227,155L225,160L232,159L244,154L253,156L259,155L274,155L279,154L284,159L286,164L280,175L278,183L274,194L265,208L261,212L254,214L249,217L258,216L264,220L261,225L255,226L250,231L245,233L237,232L239,234L254,237L259,233L265,233L277,239L290,254L296,279L299,290L303,296L315,302L323,312L330,320L327,324L330,331L335,342L330,340L325,336L325,338L336,348L339,354L342,361L340,365L334,372L340,376L342,376L347,370L360,370L368,373L375,379L378,391L373,407L366,412L365,417L361,420L357,419L352,422L356,424L355,429L348,431L350,436L355,437L369,437L369,445L359,450L357,455L352,455L338,462L327,460L312,462L296,456L298,460L293,463L280,464L280,468L272,467L267,468L261,464L255,464L244,467L242,471L240,480L234,484L224,477L210,481L197,492L192,489L187,491L188,485L194,483L203,473L214,461L215,453L221,451L224,444L233,443L245,444L251,444L269,422ZM224,354L227,357L219,362L215,357L214,352L221,350ZM299,11L302,18L305,16L301,39L299,46L297,44L299,33L298,30L294,30L289,25L297,22L295,15L292,14L296,8ZM253,89L261,92L258,96L255,93L251,94L246,92L247,84L253,85ZM200,260L195,258L193,252L195,248L199,250ZM183,219L173,221L174,212L169,209L170,206L175,204L179,210L183,212ZM174,238L176,247L175,250L169,253L169,245L164,248L166,242ZM172,122L169,130L163,135L166,139L160,144L153,152L149,149L155,143L150,139L149,135L151,129L159,130L157,126L171,115ZM174,164L174,173L186,177L179,186L176,178L169,178L166,172L160,170L158,167L162,164L161,161L171,157ZM172,321L160,322L161,318L157,316L153,308L150,307L146,311L147,314L142,319L136,318L129,315L129,312L122,306L124,302L132,298L129,295L137,291L142,279L146,276L149,278L153,272L165,269L174,270L178,279L185,289L185,291L180,294L188,295L191,305L186,300L186,308L189,308L187,313L182,314L177,323ZM305,465L299,469L293,464L298,462Z","USA":"M427,177L454,177L456,174L457,174L458,173L459,174L460,172L461,172L461,171L463,168L464,166L465,162L466,160L467,157L473,147L475,148L475,150L477,150L482,149L485,152L485,169L488,170L488,172L488,173L488,174L489,175L491,175L491,179L492,179L490,181L489,181L487,181L486,182L485,182L484,184L483,184L483,183L481,183L480,184L480,183L479,186L477,185L478,184L477,184L477,182L475,184L475,185L475,188L473,189L472,189L470,190L470,189L468,192L467,191L465,192L464,193L465,193L462,196L461,199L461,200L460,202L461,204L462,205L460,206L458,208L461,209L462,213L462,214L464,215L467,214L466,211L467,212L467,215L463,216L461,217L461,215L459,217L457,218L457,216L455,214L455,218L454,219L452,219L451,219L448,220L443,220L442,220L437,223L433,226L434,222L434,222L434,224L433,226L431,227L431,229L433,229L434,230L433,233L432,235L432,237L430,239L430,239L430,241L428,242L427,245L425,245L426,243L424,243L422,241L420,240L420,238L421,236L424,235L422,236L421,236L420,238L420,240L421,242L422,244L423,247L424,247L424,249L425,250L422,255L420,260L420,260L418,262L417,265L416,263L417,260L419,258L419,256L418,256L418,255L417,254L417,252L416,253L415,252L414,250L414,249L416,249L414,247L415,247L414,245L415,245L414,243L416,241L418,239L416,239L416,240L414,241L414,241L413,242L412,242L413,244L412,244L412,246L412,248L412,250L413,252L412,251L411,249L411,251L413,253L414,255L413,254L410,253L409,251L409,253L408,251L406,251L406,250L408,247L406,249L405,251L406,252L408,252L409,254L412,255L414,257L414,259L412,259L409,255L410,258L412,260L414,260L414,262L413,262L413,263L412,263L410,261L411,263L414,265L414,266L413,266L411,264L408,263L406,263L411,264L411,266L413,267L414,267L416,267L417,270L418,274L420,278L418,274L417,270L417,272L418,274L417,275L415,274L415,275L413,275L412,276L410,275L410,277L416,277L416,280L416,280L417,278L418,277L418,278L418,280L416,283L415,283L412,283L412,282L410,283L408,282L408,282L411,284L412,284L411,286L410,287L407,285L409,287L410,288L413,287L413,288L412,289L410,290L407,290L406,291L405,291L405,292L402,294L401,296L400,298L400,295L400,298L396,298L395,298L393,300L390,303L389,305L388,307L386,307L386,308L383,311L380,312L378,312L379,313L378,314L377,313L376,314L377,315L376,316L375,318L374,318L374,319L373,320L373,322L372,323L372,324L371,325L370,328L371,334L372,339L375,346L379,351L378,352L378,354L379,357L378,354L378,351L377,353L377,350L376,349L377,352L381,363L382,365L382,367L383,369L382,373L382,376L382,376L380,378L380,381L379,382L377,383L374,383L373,382L374,381L371,376L369,375L368,373L367,371L366,370L368,368L366,369L366,366L366,366L365,366L365,367L364,367L362,365L361,362L360,361L361,360L363,357L361,356L361,359L360,359L359,357L360,354L361,351L361,347L360,346L355,342L352,337L349,336L347,336L346,338L345,338L343,339L338,340L338,338L335,335L336,334L335,335L331,333L329,333L331,333L330,332L329,332L327,333L323,333L324,332L324,331L323,331L322,333L320,334L320,333L319,334L316,334L318,334L316,332L316,331L316,330L315,333L310,333L308,333L306,333L305,333L304,335L302,335L299,334L299,333L297,333L296,335L298,336L299,336L301,335L302,336L301,337L301,337L302,337L303,336L304,336L304,338L303,339L301,340L303,342L305,343L307,344L306,346L305,346L304,346L304,346L304,344L302,343L301,343L300,342L298,341L299,342L298,345L297,345L296,343L294,344L293,345L288,344L289,343L288,341L286,341L285,339L284,339L283,338L281,340L282,340L280,341L277,341L272,339L268,339L267,339L266,339L267,338L267,337L266,338L266,340L265,340L259,342L261,341L259,341L259,339L258,340L257,340L257,341L258,343L256,345L255,347L250,350L247,351L249,350L246,350L245,350L243,349L244,351L245,351L243,353L242,352L242,354L241,354L239,354L240,355L239,357L237,357L238,359L237,361L236,362L234,361L235,363L236,363L236,364L236,366L236,368L237,370L239,375L237,376L235,375L234,374L230,374L229,373L226,372L226,371L223,370L222,368L220,365L219,362L219,360L217,358L215,355L213,353L212,351L211,348L210,346L207,342L206,342L204,340L204,339L202,339L200,339L197,338L196,338L193,339L192,340L191,342L191,344L189,346L188,346L184,344L181,343L178,341L177,340L176,337L176,335L175,332L173,330L171,329L169,327L165,323L164,323L161,319L146,319L146,324L123,324L91,312L92,310L72,312L72,311L71,311L70,308L70,306L69,304L66,302L64,300L61,300L61,299L60,297L57,297L55,296L54,295L51,293L49,293L47,292L43,292L42,291L42,286L40,285L40,283L38,281L37,280L36,279L34,275L32,273L31,271L32,269L32,267L29,266L27,264L27,262L27,260L26,258L28,258L28,259L30,261L28,256L29,255L33,255L34,255L32,255L30,254L29,255L27,254L27,254L27,257L26,257L23,255L22,256L23,253L21,251L20,250L16,246L16,244L15,241L16,238L15,236L13,233L11,231L11,229L13,223L13,221L13,219L13,216L12,214L12,212L11,210L10,208L11,205L9,203L11,197L13,192L13,185L14,184L13,180L15,170L14,167L14,163L15,163L18,162L20,163L18,162L17,162L13,162L14,158L14,160L15,157L13,156L13,155L15,153L13,153L13,154L12,150L11,148L11,145L10,143L9,142L8,139L8,136L12,138L14,138L20,139L21,139L22,140L24,139L25,142L24,144L24,143L21,148L22,148L22,146L24,144L26,142L26,143L26,144L26,148L26,149L25,149L24,150L24,149L22,151L25,151L26,150L28,148L27,143L29,140L26,138L27,137L27,136L25,135L27,134L26,131L25,131L24,128L82,120L140,117L198,120L256,128L256,123L258,124L259,128L260,131L265,132L268,134L270,134L271,133L274,133L278,135L279,137L281,136L282,137L283,138L286,140L289,139L290,138L292,138L293,139L298,139L299,140L304,141L305,140L311,137L313,137L314,138L329,146L342,154L343,157L345,160L348,159L349,162L350,164L353,164L354,165L353,167L362,173L365,194L363,200L362,205L359,207L357,208L356,210L357,212L357,214L360,215L362,215L372,209L381,208L391,203L392,201L391,199L391,197L390,195L394,193L396,193L410,193L413,188L415,185L417,184L421,180L423,178L426,177Z","Australia":"M367,39L366,42L366,43L368,44L370,47L371,53L371,55L372,57L371,61L373,64L374,68L376,70L379,68L383,67L385,70L392,76L392,78L392,80L392,82L393,87L394,90L394,94L395,97L398,100L400,100L400,102L401,106L402,109L401,116L401,117L403,120L405,121L404,125L407,128L411,130L413,130L414,132L418,131L420,134L424,138L426,138L429,140L432,141L434,143L435,145L433,145L433,147L434,149L437,152L439,154L441,158L442,159L442,162L444,168L445,171L447,170L448,172L448,169L448,167L450,167L452,170L455,172L456,170L458,172L458,180L459,184L463,189L467,191L469,191L471,194L474,199L478,201L479,204L480,207L482,208L484,210L484,213L485,216L487,217L486,221L487,231L486,233L487,236L489,241L490,245L492,248L491,252L492,253L492,256L490,259L489,262L489,265L488,270L485,279L485,284L484,292L482,297L479,300L479,303L478,306L474,309L475,310L470,312L466,319L466,321L464,322L465,324L464,327L462,328L463,329L460,332L459,335L458,341L458,343L457,343L457,345L455,346L453,351L451,355L449,366L449,368L448,374L449,376L448,380L446,381L442,384L440,384L436,384L428,385L423,386L420,388L417,391L411,398L406,398L404,398L403,399L405,401L406,400L407,404L406,405L403,401L402,400L400,401L398,398L396,397L394,396L395,393L394,391L392,391L391,393L388,395L385,393L388,393L390,391L390,389L388,386L382,390L385,391L378,394L375,398L371,400L368,399L366,397L363,396L360,394L357,393L355,394L352,392L350,392L348,393L346,393L343,390L341,389L336,388L334,386L331,382L326,376L326,373L327,367L326,363L324,359L320,355L317,353L317,351L319,350L320,352L321,349L319,348L316,350L311,352L307,352L310,347L311,343L311,339L306,331L304,335L303,339L301,345L298,345L295,346L292,346L293,341L298,341L299,337L298,334L299,330L301,326L304,322L303,317L305,315L304,311L302,308L302,311L301,314L298,317L296,323L289,327L286,329L282,334L280,338L281,342L280,342L278,341L277,342L275,339L272,337L270,337L272,335L274,337L274,337L271,327L268,323L266,319L264,317L261,316L259,314L258,310L260,310L260,307L256,305L254,303L252,302L248,302L242,299L237,300L236,300L230,295L226,293L223,293L218,294L211,294L199,295L197,295L192,298L186,301L181,302L177,303L171,304L163,303L160,304L156,307L152,308L146,312L142,313L139,316L136,322L133,326L131,327L130,327L128,328L126,327L123,327L115,328L114,326L106,326L99,326L94,328L92,327L88,328L85,330L83,334L80,335L76,335L67,343L60,344L55,343L48,343L41,340L38,336L33,333L31,333L30,332L29,329L29,321L32,323L34,323L36,321L38,317L37,309L38,308L38,298L38,295L35,290L33,285L32,283L30,279L29,275L29,268L29,264L28,260L25,256L24,252L19,245L19,244L19,238L18,235L14,229L9,223L8,220L9,221L10,219L12,225L14,225L15,224L16,222L13,219L10,214L11,212L12,212L14,215L14,219L15,219L16,218L17,221L19,223L20,221L20,215L17,211L13,204L12,200L10,197L11,193L11,189L15,183L15,177L14,173L17,164L19,163L19,167L19,169L19,171L22,169L25,164L28,161L31,160L35,158L42,152L50,148L55,147L58,148L62,147L68,144L74,143L79,139L84,140L87,139L92,138L95,137L100,135L103,133L107,128L109,124L111,120L113,119L118,114L116,114L115,108L115,105L116,103L118,101L122,99L124,94L125,94L127,100L128,102L130,105L132,108L133,101L135,103L136,100L135,100L131,95L132,95L133,93L133,92L134,91L136,94L137,92L139,92L141,94L146,93L143,93L142,91L142,90L144,90L145,87L144,87L143,88L142,86L143,83L144,83L146,80L150,82L150,80L148,80L147,78L150,77L153,78L154,77L152,76L151,73L153,71L156,70L156,67L158,68L157,71L159,70L160,72L161,70L162,67L163,65L162,64L163,64L164,66L166,64L168,66L171,63L170,61L172,61L174,62L177,63L181,66L184,70L188,73L186,78L186,81L187,79L188,79L187,77L191,74L193,74L198,75L200,77L200,75L203,76L205,78L205,75L207,74L204,72L206,71L203,70L202,69L203,67L206,64L207,59L211,57L212,55L211,54L211,51L213,50L214,48L217,47L217,45L218,45L219,46L220,44L221,44L221,42L224,42L225,40L225,42L226,43L230,43L232,42L234,43L236,42L238,43L238,42L240,41L242,41L241,40L241,35L239,33L236,33L235,33L231,31L233,29L235,31L236,30L240,32L241,33L243,32L245,33L247,36L249,36L251,37L256,37L260,40L263,40L266,39L269,42L272,42L276,40L278,38L280,39L277,41L278,42L280,41L281,42L282,45L284,45L285,43L284,41L286,39L287,39L288,41L290,42L292,42L292,44L287,49L288,52L287,54L285,53L280,55L280,59L281,62L280,66L278,68L274,73L275,76L279,78L283,81L284,83L288,85L289,85L289,87L290,88L293,87L297,90L301,92L304,95L308,98L311,99L312,99L317,100L318,102L320,105L322,106L325,108L329,110L331,110L335,109L339,107L340,102L344,97L346,90L346,88L346,84L348,77L347,70L348,66L347,63L347,62L349,55L348,51L350,49L352,49L351,47L349,45L349,44L351,39L352,40L352,38L355,31L355,27L357,26L358,24L360,24L359,26L362,27L363,31L363,37L365,38ZM389,431L392,430L394,432L398,433L399,434L405,437L408,436L409,435L411,437L411,435L413,434L417,433L418,434L420,432L423,432L424,431L427,432L428,433L428,440L428,441L428,451L429,454L427,450L425,454L425,457L424,459L424,463L425,469L422,470L420,467L422,465L420,464L419,466L418,467L418,465L416,463L417,465L416,470L415,470L413,469L414,471L411,476L409,476L407,475L403,475L401,475L401,472L404,472L403,471L399,471L396,466L395,465L392,459L391,454L393,455L394,458L395,456L393,452L392,453L392,450L388,444L386,441L385,434L385,429Z","Brasil":"M103,55L108,60L110,61L113,60L117,58L119,59L119,62L120,62L121,60L124,57L127,55L128,55L131,53L133,53L136,51L137,47L144,44L144,41L138,41L136,40L137,37L134,32L134,27L130,24L127,20L129,19L130,21L134,21L136,22L137,23L141,23L143,24L145,24L149,27L152,26L152,22L156,21L159,21L166,19L167,18L169,17L172,16L173,15L175,13L177,11L175,8L180,8L182,8L184,10L184,14L183,16L183,17L186,17L188,18L187,20L189,23L188,26L186,27L186,30L184,35L184,38L185,42L187,43L187,47L188,49L190,50L193,54L196,54L198,56L200,55L202,55L202,53L204,51L207,52L208,50L212,50L215,47L218,46L219,47L221,48L226,47L231,48L232,48L232,46L230,43L232,40L234,41L238,41L241,40L243,39L245,41L246,41L247,42L249,43L253,45L257,42L261,43L263,42L264,44L267,44L270,42L274,34L274,32L276,30L278,26L281,23L282,22L284,19L285,19L287,22L289,26L289,31L292,39L294,44L296,48L300,49L302,50L303,53L303,56L298,60L296,62L295,65L292,68L290,68L289,70L287,71L285,74L282,79L282,82L279,84L279,85L278,86L276,86L270,88L275,88L276,89L279,88L282,86L287,84L291,81L292,82L291,83L292,84L293,87L294,89L294,90L297,93L300,92L302,91L305,92L310,90L307,99L306,101L307,100L311,92L314,91L317,87L318,87L320,89L320,83L322,82L322,81L324,78L326,79L328,78L329,78L331,78L332,79L332,77L334,77L336,79L339,79L342,81L344,82L346,82L346,83L348,83L349,84L353,86L355,86L357,88L357,90L359,87L360,87L363,90L365,90L366,93L366,94L365,96L364,96L365,98L366,96L367,95L368,98L366,98L366,100L364,107L365,107L367,104L369,100L371,99L371,100L370,102L370,103L373,100L376,99L379,99L380,98L385,99L389,101L393,103L396,103L397,102L400,104L404,104L405,104L409,104L414,103L420,103L431,110L435,113L437,114L442,119L445,122L447,124L451,125L453,128L456,128L460,130L465,130L467,129L472,130L474,132L476,135L477,143L479,145L479,150L480,153L481,156L480,161L480,164L479,169L477,175L474,179L471,183L469,184L468,184L468,185L466,189L464,191L462,194L458,196L456,198L454,201L453,201L453,202L451,205L451,203L450,205L450,206L447,213L443,219L440,222L438,224L437,224L437,221L435,220L434,221L433,222L434,223L433,226L431,228L430,231L431,231L431,233L431,237L432,237L431,244L431,248L431,251L433,259L430,270L429,277L429,281L428,283L426,285L424,288L423,293L423,296L423,301L423,303L421,306L419,307L418,310L417,313L416,314L415,317L413,320L410,321L408,326L407,329L408,334L406,336L401,338L399,339L396,343L397,345L395,347L389,347L385,348L383,347L383,344L382,345L382,348L374,349L373,349L376,348L374,347L371,348L368,348L365,349L364,351L366,351L365,352L361,353L358,355L356,357L355,358L353,358L349,358L339,364L336,367L330,371L327,374L326,376L323,379L323,378L321,377L320,380L317,380L320,381L321,382L319,384L318,385L319,386L318,389L317,390L318,392L317,396L319,403L318,407L318,411L318,414L317,417L316,419L316,421L310,425L308,428L305,432L301,437L298,446L295,452L291,457L288,460L285,463L281,466L278,469L278,465L280,466L282,464L285,461L287,460L288,458L288,455L290,455L291,452L293,451L294,450L293,446L295,446L295,444L294,443L291,445L290,444L288,443L287,441L287,443L288,445L287,447L287,450L286,449L286,452L285,453L285,455L282,457L279,459L278,462L277,463L276,466L277,470L274,474L272,480L271,483L267,487L262,492L260,490L260,484L265,478L259,473L258,468L256,467L252,466L250,464L248,460L244,459L243,458L242,458L240,457L239,454L236,452L233,455L231,455L231,452L229,449L221,442L218,442L217,444L213,444L212,443L215,441L217,437L220,435L223,430L224,429L226,428L229,423L230,422L233,418L235,418L234,416L237,414L239,413L242,411L244,409L245,407L251,406L253,403L254,403L257,402L258,398L258,397L258,391L259,390L257,386L256,382L253,381L250,382L248,381L248,379L249,377L250,372L251,368L251,365L251,362L252,361L247,358L243,361L241,361L238,360L238,357L237,355L237,353L235,346L236,344L234,342L233,339L229,339L227,336L225,337L224,338L220,339L217,338L213,338L211,337L208,337L209,331L208,329L209,327L210,323L209,321L209,319L208,318L208,316L206,312L209,310L206,307L210,299L211,298L210,296L213,289L214,288L213,287L210,279L208,279L203,276L202,272L202,268L204,267L204,264L201,265L182,264L181,254L177,250L181,249L181,244L179,238L179,236L178,234L171,230L166,231L163,230L162,230L159,226L156,226L153,224L152,224L149,222L148,220L145,220L142,218L140,218L138,218L132,217L131,215L127,212L125,212L124,209L123,209L123,207L122,205L121,203L121,200L121,199L120,195L120,193L122,191L122,186L121,185L119,186L117,185L110,186L107,187L105,188L100,191L98,192L95,194L93,196L89,196L87,199L85,200L81,201L80,200L76,199L71,199L67,199L64,201L62,201L60,199L59,200L59,186L60,185L59,183L60,181L56,184L52,188L48,188L41,188L41,186L40,185L39,183L38,182L33,181L29,181L31,178L31,176L29,173L28,172L27,170L25,168L24,166L22,163L23,162L21,161L19,159L20,157L22,156L23,155L22,153L22,151L25,149L28,147L30,146L30,145L28,142L31,136L32,130L35,129L40,126L45,123L49,122L55,121L57,119L62,119L64,120L66,121L67,120L67,119L74,84L73,81L72,81L71,78L71,77L70,75L67,73L66,71L66,63L69,63L73,61L74,62L76,62L76,60L75,58L74,57L68,57L68,50L71,49L74,49L88,49L87,48L88,46L90,49L92,49L95,46L96,45L98,45L101,51L101,55ZM306,72L312,72L318,72L321,74L320,78L319,78L319,80L317,83L315,84L316,85L314,87L313,87L312,86L311,89L308,88L307,90L304,91L301,90L301,90L296,91L295,90L293,84L293,83L295,83L295,82L293,82L293,77L293,77L294,73L296,72L299,71Z","Argentina":"M316,111L313,116L314,120L313,121L314,123L312,128L312,130L312,132L310,134L311,139L310,141L310,142L310,147L309,149L307,149L306,156L307,159L308,163L306,165L307,167L309,170L315,173L320,177L321,179L321,181L319,184L319,186L320,190L322,192L324,193L326,193L326,194L327,199L326,201L322,208L319,212L318,214L317,217L316,218L310,222L301,225L292,227L278,229L272,230L267,228L266,227L264,227L265,229L265,233L267,235L266,235L267,236L266,241L265,242L263,247L264,250L265,254L264,257L257,260L255,261L248,261L244,258L239,256L236,256L236,254L233,257L233,260L235,267L235,269L234,273L236,276L240,277L240,279L241,280L245,279L245,277L243,276L248,275L249,276L250,279L250,284L249,285L245,286L244,286L242,282L240,281L239,281L237,283L235,283L235,284L239,287L242,288L241,289L238,290L235,293L232,298L231,300L232,304L231,306L232,308L231,311L228,314L227,316L228,317L228,319L222,318L217,322L213,323L210,328L207,334L206,337L207,340L208,343L215,351L217,351L224,352L225,353L227,356L226,360L225,362L222,365L225,364L226,366L219,373L212,377L208,383L205,388L205,389L204,398L203,400L199,402L196,400L194,396L194,399L191,401L193,400L196,401L197,403L191,407L190,411L189,416L187,419L188,418L190,423L190,428L187,428L189,430L190,429L192,431L194,436L197,441L197,442L197,441L194,440L188,438L185,438L180,436L158,435L158,434L155,430L153,427L154,423L153,420L154,416L154,412L152,411L149,412L146,414L145,413L142,405L141,403L141,399L141,397L140,393L141,389L145,389L145,387L147,383L149,382L151,380L151,376L154,373L154,371L154,369L152,366L152,365L154,360L154,359L156,356L157,354L159,354L158,352L158,348L160,346L161,344L160,340L159,337L161,335L162,334L160,332L160,328L163,327L165,324L165,322L162,318L157,317L157,315L158,316L164,315L166,315L167,311L166,310L160,309L160,305L161,302L160,300L160,297L159,295L159,293L160,293L160,291L157,290L156,288L156,285L156,282L157,280L156,278L157,275L160,275L160,273L158,268L159,257L158,254L160,250L161,249L160,246L161,245L162,242L161,239L163,238L164,234L164,229L165,227L169,226L170,223L169,222L168,216L167,212L167,208L166,206L167,203L166,199L168,197L168,195L170,194L171,193L172,192L175,189L175,185L174,179L173,178L175,176L176,171L179,165L181,164L181,157L182,153L182,151L179,151L179,150L179,148L179,146L178,145L178,143L178,141L176,138L176,136L177,134L175,132L173,129L174,123L175,123L176,122L176,120L178,114L180,113L181,110L180,110L180,106L179,100L182,97L183,89L188,83L189,83L191,77L191,76L192,73L194,73L198,71L198,70L195,65L196,62L197,61L196,56L195,52L196,49L197,48L195,45L196,42L199,39L209,35L213,22L211,20L213,16L215,15L216,13L220,12L221,8L223,9L226,12L234,12L239,13L242,19L242,20L243,18L246,11L248,10L259,10L261,13L261,14L264,16L266,18L269,23L273,27L277,29L279,31L281,33L284,34L289,34L291,35L299,41L304,44L306,45L308,46L311,46L314,48L316,50L317,53L315,55L313,59L311,60L310,63L310,66L309,69L307,70L305,73L305,75L310,74L314,75L319,76L322,77L323,76L325,77L327,77L330,78L331,76L333,75L336,76L338,75L339,73L341,71L344,70L346,67L347,67L349,63L349,59L349,54L351,54L355,53L357,55L358,58L360,61L359,63L359,68L359,70L358,73L356,74L355,74L353,76L347,78L346,80L344,82L341,83L340,85L337,86L338,88L336,88L333,92L332,93L329,97L327,99L327,100L324,104L321,106L319,109ZM194,489L195,478L195,447L198,452L199,455L198,454L196,457L196,459L200,460L202,464L209,473L214,477L219,481L221,482L227,485L231,484L233,485L231,489L228,490L225,490L218,492L213,490L204,489L199,488Z"};
+const KEY='nyttarsjeopardy-v1';
+const NAMES=['Fyllefantene','Bakrusen','Rakettene','Kålhodene','Champagnen','Stjerneskuddene','Forsettene','Kransekaka'];
+const LAND='Hvilket land er dette?',HV='Hva fra 2026 er dette?';
+const DEF=[
+ {id:'nyh26',name:'Nyhetsåret 2026',qs:[
+  {q:'Hvilket kongenavn fikk Haakon da han overtok tronen i august?',a:'Haakon VIII',note:'Kong Harald døde 28. august, etter 35 år på tronen'},
+  {q:'Erna Solberg ga seg som Høyre-leder i februar, etter 22 år. Hvem tok over?',a:'Ine Eriksen Søreide'},
+  {q:'Hvilken yrkesgruppe streiket i omtrent en måned fra 18. september?',a:'Lokførerne'},
+  {q:'Hvilken partileder varslet i desember at han gir seg til våren?',a:'Trygve Slagsvold Vedum',note:'Senterpartiet'},
+  {q:'Hva het uværet som tok strømmen fra tusenvis av husstander i påsken?',a:'Dave'},
+  {q:'Hvilken idretts- og messehall ble delvis ødelagt av brann 10. desember?',a:'Trondheim Spektrum'}]},
+ {id:'sport26',name:'Sportsåret 2026',qs:[
+  {q:'Hvem scoret begge målene da Norge slo Brasil 2–1 i fotball-VM?',a:'Erling Braut Haaland'},
+  {q:'Hvem ble toppscorer i fotball-VM, med ti mål?',a:'Kylian Mbappé'},
+  {q:'Hvem løp inn til EM-gull på 400 meter for Norge i sommer?',a:'Henriette Jæger'},
+  {q:'I hvilken lagidrett tok de norske herrene en sensasjonell VM-bronse?',a:'Ishockey'},
+  {q:'Hvilken norsk golfspiller vant sin første PGA-turnering i mai?',a:'Kristoffer Reitan',note:'Truist Championship'},
+  {q:'Hvem ble Norges første kvinnelige allroundverdensmester på skøyter siden 1938?',a:'Ragne Wiklund'}]},
+ {id:'film26',name:'Film og TV 2026',qs:[
+  {q:'Hvem ble i november presentert som den nye James Bond?',a:'Robert Pattinson',note:'Denis Villeneuve har regien'},
+  {q:'Hvilken film hentet motesjefen Miranda Priestly tilbake på kino?',a:'«The Devil Wears Prada 2»'},
+  {q:'Hvem regisserte storfilmen «The Odyssey»?',a:'Christopher Nolan',note:'Med Matt Damon som Odyssevs'},
+  {q:'Hvilken superheltfilm ble årets mest innbringende i verden?',a:'«Spider-Man: Brand New Day»'},
+  {q:'Hvem vant kjendissesongen av «Kompani Lauritzen» i vår?',a:'Janne Amble'},
+  {q:'Hvilken vampyrfilm fikk rekordmange Oscar-nominasjoner – hele 16?',a:'«Sinners»'}]},
+ {id:'mus26',name:'Musikkåret 2026',qs:[
+  {q:'Hvem giftet Taylor Swift seg med i sommer?',a:'Travis Kelce',note:'I Madison Square Garden 3. juli'},
+  {q:'Hvilken norsk artist ble mest strømmet i Norge på Spotify i år?',a:'Tobias Sten',note:'Han hadde årets mest spilte låt også: «Hånd i hånd»'},
+  {q:'Hvem hadde pauseshowet i Super Bowl i februar?',a:'Bad Bunny'},
+  {q:'Hvem vant Melodi Grand Prix 2026 med «Ya Ya Ya»?',a:'Jonas Lovv',note:'Det ble 14. plass i Eurovision'},
+  {q:'Madonna ga ut oppfølgeren til en danseplate fra 2005. Hva heter det nye albumet?',a:'«Confessions II»'},
+  {q:'Hvilken låt var verdens mest strømmede på Spotify i 2026?',a:'«End of Beginning»',note:'Djo'}]},
+ {id:'nett26',name:'Internett 2026',qs:[
+  {q:'Hvilket spill kom 19. november, etter 13 års venting?',a:'GTA VI (Grand Theft Auto VI)'},
+  {q:'Den lille apen Punch i en japansk dyrehage ble verdenskjent. Hva gikk han rundt og klemte på?',a:'Et kosedyr fra IKEA'},
+  {q:'Hvilket dyr gikk viralt da det vandret alene mot det ukjente, i et nihilistisk meme?',a:'En pingvin'},
+  {q:'Hva kalles trenden der målet er å få mest mulig ut av eget utseende?',a:'Looksmaxxing'},
+  {q:'Hvem var artisten bak «Bieberchella» – og hvilken festival spilte han på?',a:'Justin Bieber, på Coachella',note:'Begge deler må være med'},
+  {q:'Oxfords «årets ord 2026» handler om KI-laget propaganda av lav kvalitet. Hvilket ord?',a:'«Slopaganda»'}]},
+ {id:'verden',name:'Nyttår i verden',qs:[
+  {q:'Hva heter det når utkledde folk går fra hus til hus på nyttårsaften i Bergen?',a:'Å gå nyttårsbukk'},
+  {q:'Hva spiser spanjolene i takt med de tolv klokkeslagene ved midnatt?',a:'Druer',note:'Tolv stykker – én for hvert slag'},
+  {q:'Hva kaller skottene nyttårsaften?',a:'Hogmanay'},
+  {q:'Hvilket land er det første i verden som går inn i det nye året?',a:'Kiribati',note:'Linjeøyene, UTC+14'},
+  {q:'Hva hopper danskene ned fra når klokka slår tolv?',a:'En stol',note:'Sofaen godkjennes'},
+  {q:'Hvor mange ganger ringer tempelklokkene i Japan på nyttårsaften?',a:'108',note:'Én for hver av menneskets verdslige begjær'}]},
+ {id:'bobler',name:'Bobler og bakrus',qs:[
+  {q:'Hvilket land kommer ekte champagne fra?',a:'Frankrike'},
+  {q:'Hva heter den spanske musserende vinen som mest lages i Catalonia?',a:'Cava'},
+  {q:'Hvilket land kommer prosecco fra?',a:'Italia'},
+  {q:'Hvor mange vanlige vinflasker går det i en magnumflaske?',a:'To',note:'1,5 liter'},
+  {q:'Hva heter det når man åpner champagneflasken med sverd?',a:'Sabrering'},
+  {q:'En flaske på 15 liter er oppkalt etter en babylonsk konge. Hva heter den?',a:'Nebukadnesar',note:'Tilsvarer 20 vanlige flasker'}]},
+ {id:'y27',name:'Dette skjer i 2027',qs:[
+  {q:'Hvilket land arrangerer Eurovision for første gang i mai 2027?',a:'Bulgaria',note:'I Burgas ved Svartehavet'},
+  {q:'Hvilken svensk by arrangerer VM på ski i nordiske grener?',a:'Falun'},
+  {q:'Hvilket land arrangerer fotball-VM for kvinner?',a:'Brasil'},
+  {q:'Hva får folk i Luxor i Egypt se på himmelen 2. august?',a:'En total solformørkelse',note:'Over seks minutter med mørke'},
+  {q:'Hvilket land arrangerer håndball-VM for menn i januar?',a:'Tyskland'},
+  {q:'2026 var hestens år i den kinesiske kalenderen. Hvilket dyr får 2027?',a:'Geita',note:'Sauen godkjennes. Året starter 6. februar'}]},
+ {id:'kyss',name:'Kyss ved midnatt',qs:[
+  {q:'Hvilken farge skal undertøyet ha på nyttårsaften i Italia, for hell i kjærligheten?',a:'Rødt'},
+  {q:'Hva sier overtroen at du får hvis du ikke kysser noen ved midnatt?',a:'Et år i ensomhet'},
+  {q:'Flere steder i Latin-Amerika går de med gult undertøy. Hva skal det gi?',a:'Rikdom og hell'},
+  {q:'Hvilket hormon kalles «kosehormonet»?',a:'Oksytocin'},
+  {q:'Hvilket virus gir «kyssesyken»?',a:'Epstein-Barr-viruset'},
+  {q:'Hva heter læren om kyssing?',a:'Filematologi'}]},
+ {id:'aar',name:'Hvilket år?',qs:[
+  {q:'OL på Lillehammer, og Brasil vinner fotball-VM i USA.',a:'1994'},
+  {q:'Facebook lanseres, og Kurt Nilsen vinner World Idol.',a:'2004'},
+  {q:'Harald blir konge, og Sovjetunionen går i oppløsning.',a:'1991'},
+  {q:'Operahuset i Oslo åpner, og Barack Obama velges til president.',a:'2008'},
+  {q:'Bobbysocks vinner Eurovision, og «Tilbake til fremtiden» har premiere.',a:'1985'},
+  {q:'Gro Harlem Brundtland blir statsminister for første gang, og Charles gifter seg med Diana.',a:'1981'}]},
+ {id:'hvem26',name:'Gjett hvem 2026',qs:[
+  {q:'Født i Tønsberg i 1990.',a:'Magnus Carlsen',hints:['Slo Fabiano Caruana i finalen i februar.','Ble verdensmester i freestyle-sjakk i 2026.']},
+  {q:'Født i London i 1986.',a:'Robert Pattinson',hints:['Døde på en kirkegård i «Harry Potter og ildbegeret».','Glitret i sola i «Twilight».']},
+  {q:'Født i Solna i 1997.',a:'Zara Larsson',hints:['Vant «Talang» som tiåring.','Sang «Lush Life» – og fikk en enorm sommer med «Midnight Sun».']},
+  {q:'Født i Puerto Rico i 1994.',a:'Bad Bunny',hints:['Ga ut «DeBÍ TiRAR MáS FOToS».','Mest strømmede artist i verden på Spotify i 2026.']},
+  {q:'Født i Sandnes i 2000.',a:'Jakob Ingebrigtsen',hints:['Har to storebrødre i samme idrett.','Tok individuelt EM-gull igjen i 2026.']},
+  {q:'Født i Cambridge i Massachusetts i 1970.',a:'Matt Damon',hints:['Vant Oscar for manuset til «Good Will Hunting».','Spilte Odyssevs på kino i 2026.']}]},
+ {id:'emoji26',name:'Emoji-året 2026',qs:[
+  {emoji:'👠😈👜',q:HV,a:'«The Devil Wears Prada 2»'},
+  {emoji:'👰🏈🏟️',q:HV,a:'Bryllupet til Taylor Swift og Travis Kelce'},
+  {emoji:'🐒🧸',q:HV,a:'Apen Punch'},
+  {emoji:'🚣⚽🙌',q:HV,a:'Rofeiringen under fotball-VM'},
+  {emoji:'🧑‍🚀🚀🌕',q:HV,a:'Artemis II',note:'Fire astronauter rundt månen i april'},
+  {emoji:'🐴🏺⛵',q:HV,a:'«The Odyssey»'}]},
+ {id:'bilde',name:'Årets bilder',qs:Array.from({length:6},()=>({q:'',a:''}))}
+];
+const CFG={cats:['nyh26','sport26','film26','mus26','nett26','verden'],rows:5,start:100,step:100,timer:20,auto:false,dds:1,minus:true};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>esc(s).replace(/\n/g,'<br>');
+const clone=o=>JSON.parse(JSON.stringify(o));
+const hintsOf=q=>(Array.isArray(q.hints)?q.hints:String(q.hints||'').split('\n')).map(x=>String(x).trim()).filter(Boolean);
+const tname=(t,i)=>t.name.trim()||'Lag '+(i+1);
+const r=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+let S=null,cur=null,tm=null,AC=null,ddSel=null;
+
+function fresh(){return{teams:NAMES.slice(0,5).map(n=>({name:n,score:0})),used:{},log:[],ctrl:0,dds:[],sound:true,bank:clone(DEF),cfg:clone(CFG),started:false}}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.teams&&s.bank&&s.cfg)return s}catch(e){}return null}
+function save(stamp=true){if(following())return;cast();if(stamp)S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!save.w){save.w=1;toast('Fikk ikke lagret – nettleseren er full. Bruk færre eller mindre bilder.')}}if(stamp)queuePush()}
+const catById=id=>S.bank.find(c=>c.id===id);
+const active=()=>S.cfg.cats.map(catById).filter(Boolean);
+const qIdx=(n=S.cfg.rows)=>Array.from({length:n},(_,i)=>n>=6?i:Math.round(i*5/(n-1)));
+const val=i=>S.cfg.start+i*S.cfg.step;
+const cells=()=>{const I=qIdx();return active().flatMap(c=>I.map((qi,ri)=>({k:c.id+':'+qi,c,qi,ri})))};
+const unusedLeft=()=>cells().some(x=>!S.used[x.k]);
+const pts=(v,p)=>v<0&&!S.cfg.minus?0:v*p;
+function pickDD(){const C=cells().filter(x=>x.ri>0&&!S.used[x.k]);for(let i=C.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[C[i],C[j]]=[C[j],C[i]]}S.dds=C.slice(0,S.cfg.dds).map(x=>x.k)}
+
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
+function tone(seq){if(!S.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const t0=AC.currentTime+.02;for(const[f,d,st,type,vol]of seq){const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0+st);g.gain.linearRampToValueAtTime(vol||.2,t0+st+.015);g.gain.exponentialRampToValueAtTime(.001,t0+st+d);o.connect(g).connect(AC.destination);o.start(t0+st);o.stop(t0+st+d+.05)}}catch(e){}}
+const SND={ok:()=>tone([[660,.16,0],[990,.35,.13]]),bad:()=>tone([[150,.45,0,'square',.09]]),dd:()=>tone([[523,.16,0],[659,.16,.13],[784,.16,.26],[1047,.6,.39]]),buzz:()=>tone([[110,.9,0,'sawtooth',.12]]),tick:()=>tone([[880,.06,0,'sine',.08]]),win:()=>tone([[523,.2,0],[659,.2,.18],[784,.2,.36],[1047,.25,.54],[784,.18,.8],[1047,.8,.98]])};
+
+function ov(id){for(const o of['setup','editor','clue','dd','end','wait'])$(o).hidden=o!==id;cast();if(!id)document.activeElement?.blur?.()}
+function confirm2(btn,label,fn){if(btn.dataset.armed){delete btn.dataset.armed;btn.textContent=label;fn();return}btn.dataset.armed=1;btn.textContent='Sikker? Klikk igjen';setTimeout(()=>{if(btn.dataset.armed){delete btn.dataset.armed;btn.textContent=label}},3000)}
+
+function flakes(el,n,mk){if(matchMedia('(prefers-reduced-motion: reduce)').matches){el.innerHTML='';return}let h='';for(let i=0;i<n;i++)h+=mk();el.innerHTML=h}
+function confetti(){const c=['#ffd97a','#0f0a20','#fff','#ffd97a','#ff5c93'];flakes($('conf'),70,()=>`<i style="left:${r(0,100).toFixed(1)}%;background:${c[Math.floor(r(0,5))]};animation-duration:${r(3,7).toFixed(1)}s;animation-delay:${(-r(0,7)).toFixed(1)}s"></i>`)}
+
+function renderBoard(){const A=active(),I=qIdx(),b=$('board');b.style.setProperty('--n',Math.max(1,A.length));b.style.setProperty('--r',I.length);if(!A.length){b.innerHTML='<div class="cat" style="grid-column:1/-1;grid-row:1/-1">Velg kategorier under Meny</div>';return}b.innerHTML=A.map((c,ci)=>`<div class="cat" style="grid-column:${ci+1};grid-row:1">${esc(c.name)}</div>`).join('')+A.map((c,ci)=>I.map((qi,ri)=>{const k=c.id+':'+qi,u=S.used[k],v=val(ri);return`<button class="cell" data-k="${k}" data-r="${ri}" style="grid-column:${ci+1};grid-row:${ri+2}"${u?` disabled aria-label="${esc(c.name)} ${v}, brukt"`:` aria-label="${esc(c.name)} for ${v}"`}>${u?'':v}</button>`}).join('')).join('')}
+function renderScores(){$('scores').innerHTML=S.teams.map((t,i)=>`<div class="team${S.ctrl===i?' ctrl':''}">${S.ctrl===i?'<span class="badge">Velger</span>':''}<button class="nm" data-ctrl="${i}" title="Sett som laget som velger">${esc(tname(t,i))}</button><div class="sc${t.score<0?' neg':''}">${t.score}</div><div class="ad"><button data-adj="${i}" data-v="-1" aria-label="Trekk ${S.cfg.step||S.cfg.start} poeng fra ${esc(tname(t,i))}">−${S.cfg.step||S.cfg.start}</button><button data-adj="${i}" data-v="1" aria-label="Gi ${S.cfg.step||S.cfg.start} poeng til ${esc(tname(t,i))}">+${S.cfg.step||S.cfg.start}</button></div></div>`).join('');$('bUndo').disabled=!S.log.length;$('bSound').textContent='Lyd: '+(S.sound?'på':'av')}
+function renderAll(){renderBoard();renderScores()}
+
+function openCell(k,el,ri){if(cur||S.used[k])return;if(S.dds.includes(k))showDD(k,el,ri);else openClue(k,el,ri,null)}
+function zoomFrom(el){const c=$('clue');if(el){const b=el.getBoundingClientRect();c.style.transformOrigin=`${b.left+b.width/2}px ${b.top+b.height/2}px`}c.classList.remove('zoom');void c.offsetWidth;c.classList.add('zoom')}
+function openClue(k,el,ri,dd){const[cid,qi]=k.split(':'),c=catById(cid),q=c.qs[+qi]||{};cur={k,q,val:dd?dd.wager:val(ri),aw:{},shown:false,hint:0,dd,ctrl0:S.ctrl};$('cCat').textContent=c.name;$('cVal').textContent=dd?'Daily Double · '+cur.val:cur.val;$('tnum').textContent='';$('tbar').style.transform='scaleX(0)';$('tbar').classList.remove('low');$('cAns').innerHTML='';$('bShow').disabled=false;$('bTime').hidden=!S.cfg.timer;$('bTime').firstChild.textContent=`Klokke ${S.cfg.timer} s`;ov('clue');zoomFrom(el);renderClueBody();renderClueTeams();$('clue').focus({preventScroll:true});if(S.cfg.auto&&S.cfg.timer)toggleTimer()}
+function renderClueBody(){cast();const q=cur.q,hs=hintsOf(q),vis=!!(q.country&&SHAPES[q.country])||!!q.emoji||!!q.img;let h='';if(q.country&&SHAPES[q.country]){const p=SHAPES[q.country];h+=`<svg class="map" viewBox="0 0 512 512" role="img" aria-label="Omrisset av et land"><path class="sh" transform="translate(9 11)" d="${p}"/><path class="ld" d="${p}"/></svg>`}if(q.emoji)h+=`<div class="emo">${esc(q.emoji)}</div>`;if(q.img)h+=`<img class="pic" src="${esc(q.img)}" alt="Bilde til spørsmålet">`;if(q.q)h+=`<div class="ctext${vis?' sm':''}">${fmt(q.q)}</div>`;if(cur.hint)h+=`<ul class="hints">${hs.slice(0,cur.hint).map(x=>`<li>${fmt(x)}</li>`).join('')}</ul>`;if(!h)h='<div class="empty">Ingen tekst eller bilde lagt inn her ennå.<br>Legg den inn under Meny → Rediger spørsmål.</div>';$('cIn').innerHTML=h;const b=$('bHint');b.hidden=!hs.length;b.disabled=cur.hint>=hs.length;b.firstChild.textContent=`Hint ${cur.hint}/${hs.length}`;$('cIn').querySelector('.pic')?.addEventListener('load',fit);fit()}
+function fit(){const box=$('cBody'),inn=$('cIn'),cs=getComputedStyle(box),av=box.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);let s=Math.min(innerHeight*.085,innerWidth*.055),n=0;inn.style.fontSize=s+'px';while(n++<50&&s>11&&(inn.scrollHeight>av||inn.scrollWidth>inn.clientWidth+1)){s*=.93;inn.style.fontSize=s+'px'}}
+function renderClueTeams(){$('cTeams').innerHTML=S.teams.map((t,i)=>{const a=cur.aw[i]||0,off=cur.dd&&cur.dd.team!==i,n=esc(tname(t,i));return`<div class="chip${a>0?' ok':a<0?' bad':''}${off?' off':''}"><span><b>${i+1}</b>${n}</span><span class="cs">${t.score}</span><button class="y" data-aw="${i}" data-v="1" aria-label="Riktig for ${n}"${off?' disabled':''}>✓</button><button class="n" data-aw="${i}" data-v="-1" aria-label="Feil for ${n}"${off?' disabled':''}>✗</button></div>`}).join('')}
+function reveal(){if(!cur||cur.shown)return;cur.shown=true;cast();const q=cur.q;$('cAns').innerHTML=`<div class="al">Svar</div><div class="at">${fmt(q.a)}</div>${q.note?`<div class="an">${fmt(q.note)}</div>`:''}`;$('bShow').disabled=true;stopTimer()}
+function nextHint(){if(!cur)return;const n=hintsOf(cur.q).length;if(cur.hint<n){cur.hint++;renderClueBody()}}
+function award(i,v){if(!cur||i>=S.teams.length||(cur.dd&&cur.dd.team!==i))return;const old=cur.aw[i]||0,nw=old===v?0:v;S.teams[i].score+=pts(nw,cur.val)-pts(old,cur.val);cur.aw[i]=nw;if(nw>0){S.ctrl=i;SND.ok();party(2);reveal()}else if(nw<0)SND.bad();save();renderClueTeams();renderScores()}
+function closeClue(){if(!cur)return;stopTimer();const d={};for(const[i,v]of Object.entries(cur.aw)){const p=pts(v,cur.val);if(p)d[i]=p}if(cur.shown||Object.values(cur.aw).some(Boolean)){S.used[cur.k]=1;S.log.push({k:cur.k,d,ctrl:cur.ctrl0})}cur=null;ov(null);save();renderAll();if(!unusedLeft())setTimeout(showEnd,700)}
+let tEnd=0;
+function stopTimer(){if(tm)cast();clearInterval(tm);tm=null}
+function toggleTimer(left0){if(!cur||!S.cfg.timer)return;if(tm){stopTimer();return}const T=S.cfg.timer,t0=performance.now()-(left0>0?(T-Math.min(T,left0))*1000:0),bar=$('tbar');let last=T+1;bar.classList.remove('low');tEnd=t0+T*1000;cast();tm=setInterval(()=>{const left=Math.max(0,T-(performance.now()-t0)/1000),c=Math.ceil(left);bar.style.transform=`scaleX(${left/T})`;$('tnum').textContent=c;if(c!==last){last=c;if(c<=5&&c>0){bar.classList.add('low');SND.tick()}}if(left<=0){stopTimer();SND.buzz()}},100)}
+function undo(){const L=S.log.pop();if(!L)return;for(const[i,p]of Object.entries(L.d))if(S.teams[i])S.teams[i].score-=p;delete S.used[L.k];S.ctrl=L.ctrl;save();renderAll();toast('Forrige rute er åpnet igjen')}
+
+function showDD(k,el,ri){ddSel={k,el,ri,team:null,max:0};SND.dd();ov('dd');$('ddW').hidden=true;$('ddGo').disabled=true;$('ddTeams').innerHTML=S.teams.map((t,i)=>`<button class="pick" data-ddt="${i}" aria-pressed="false">${esc(tname(t,i))}</button>`).join('');const h=$('dd').querySelector('h2');h.style.animation='none';void h.offsetWidth;h.style.animation=''}
+function ddPick(i){ddSel.team=i;for(const b of $('ddTeams').children)b.setAttribute('aria-pressed',String(+b.dataset.ddt===i));const top=val(S.cfg.rows-1),max=Math.max(S.teams[i].score,top);ddSel.max=max;$('ddMax').textContent=`(0–${max})`;$('wager').max=max;$('wager').value=Math.min(max,val(Math.floor((S.cfg.rows-1)/2)));$('ddPre').innerHTML=[...new Set([val(0),val(Math.floor((S.cfg.rows-1)/2)),top])].filter(v=>v<max).map(v=>`<button class="pick" data-wv="${v}">${v}</button>`).join('')+`<button class="pick" data-wv="${max}">Alt: ${max}</button>`;$('ddW').hidden=false;ddValid()}
+function ddValid(){const v=Math.round(+$('wager').value),ok=ddSel&&ddSel.team!=null&&$('wager').value!==''&&v>=0&&v<=ddSel.max;$('ddGo').disabled=!ok;return ok?v:null}
+
+function showEnd(){const T=S.teams.map((t,i)=>({n:tname(t,i),s:t.score})).sort((a,b)=>b.s-a.s),top=T[0].s,w=T.filter(t=>t.s===top),mx=Math.max(1,top);$('winLbl').textContent=w.length>1?'Uavgjort mellom':'Vinneren er';$('winName').textContent=w.map(t=>t.n).join(' og ');$('winName').style.fontSize=w.length>2?'clamp(28px,7vh,90px)':'';$('rank').innerHTML=T.map((t,i)=>`<div class="rr"><span>${esc(t.n)}</span><div><div class="bar" style="width:${Math.max(2,Math.max(0,t.s)/mx*100).toFixed(1)}%;animation-delay:${(.3+i*.12).toFixed(2)}s"></div></div><span class="p">${t.s}</span></div>`).join('');ov('end');confetti();party(9);SND.win()}
+
+function renderTeams(){$('tCount').textContent=S.teams.length;$('names').innerHTML=S.teams.map((t,i)=>`<label for="tn${i}">Lag ${i+1}<input class="in" id="tn${i}" data-tn="${i}" value="${esc(t.name)}" maxlength="24" autocomplete="off"></label>`).join('')}
+function renderChips(){const C=S.cfg.cats;$('catChips').innerHTML=S.bank.map(c=>{const p=C.indexOf(c.id);return`<button data-cat="${esc(c.id)}" aria-pressed="${p>=0}">${p>=0?`<i>${p+1}</i>`:''}${esc(c.name)}</button>`}).join('');$('catN').textContent=`(${C.length} valgt, maks 12)`}
+function renderVals(){const c=S.cfg;$('rCount').textContent=c.rows;$('dCount').textContent=c.dds;$('valPrev').innerHTML=qIdx().map((_,i)=>`<span>${val(i)}</span>`).join('')}
+function renderSetup(){const c=S.cfg;renderTeams();renderChips();renderVals();$('sStartV').value=c.start;$('sStep').value=c.step;$('sTimer').value=c.timer;$('sAuto').checked=c.auto;$('sMinus').checked=c.minus;const prog=S.started&&(Object.keys(S.used).length>0||S.teams.some(t=>t.score));setSync(syncMsg);$('sCont').hidden=!S.started;$('sEnd').hidden=!prog;$('sStart').textContent=S.started?'Start nytt spill':'Start spillet'}
+function openSetup(){renderSetup();ov('setup')}
+function startGame(){if(!active().length){toast('Velg minst én kategori først');return}for(const t of S.teams)t.score=0;S.used={};S.log=[];S.ctrl=0;pickDD();S.started=true;save();renderAll();ov(null)}
+function setCount(n){n=clamp(n,2,8);while(S.teams.length<n){const i=S.teams.length;S.teams.push({name:NAMES[i]||'Lag '+(i+1),score:0})}S.teams.length=n;if(S.ctrl>=n)S.ctrl=0;save();renderTeams();renderScores()}
+function cfgChanged(redd){if(redd)pickDD();save();renderVals();renderAll()}
+
+const FIELDS=[['q','Spørsmål / ledetråd','ta'],['a','Svar','in'],['hints','Hint (ett per linje)','ta'],['note','Tilleggsinfo med svaret','in'],['emoji','Emoji','in'],['img','Bilde','img'],['country','Landsomriss','sel']];
+function renderEditor(){const opts=Object.keys(SHAPES).sort((a,b)=>a.localeCompare(b,'nb')),I=qIdx();$('edBody').innerHTML=S.bank.map((c,ci)=>`<fieldset class="ec"><legend><label for="ec${ci}" style="font-size:14px">${S.cfg.cats.includes(c.id)?'På brettet':'Ikke på brettet'}<input class="in" id="ec${ci}" data-c="${ci}" data-f="name" value="${esc(c.name)}"></label>${c.custom?`<button class="cb" data-del="${ci}">Slett kategori</button>`:''}</legend><div class="eqs">${[...I,...c.qs.map((_,i)=>i).filter(i=>!I.includes(i))].map(ri=>{const q=c.qs[ri];if(!q)return'';const at=I.indexOf(ri);return`<div class="eq${at<0?' off':''}" data-c="${ci}" data-r="${ri}"><div class="ev">${at<0?`Ekstra – vises ikke med ${S.cfg.rows} rader`:val(at)+' poeng'}</div>${FIELDS.map(([f,l,t])=>{const id=`e${ci}-${ri}-${f}`,a=`id="${id}" data-c="${ci}" data-r="${ri}" data-f="${f}"${f==='q'?' placeholder="Det som vises på skjermen"':f==='a'?' placeholder="Svaret"':''}`,v=f==='hints'?hintsOf(q).join('\n'):(q[f]||'');if(t==='img')return`<div class="imgf"><span>${l}</span>${v?`<img src="${esc(v)}" alt="Valgt bilde">`:'<span class="ph">Ingen bilde – velg ett, eller dra et bilde hit</span>'}<div class="row"><button type="button" class="cb" data-pick="${ci}:${ri}">${v?'Bytt bilde':'Velg bilde'}</button>${v?`<button type="button" class="cb" data-unpick="${ci}:${ri}">Fjern</button>`:''}</div></div>`;return`<label for="${id}">${l}${t==='ta'?`<textarea class="in" rows="${f==='q'&&c.id==='tekst'?4:2}" ${a}>${esc(v)}</textarea>`:t==='sel'?`<select class="in" ${a}><option value="">Ingen</option>${opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input class="in" ${a} value="${esc(v)}">`}</label>`}).join('')}</div>`}).join('')}</div></fieldset>`).join('')}
+
+async function full(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){toast('Fullskjerm ble blokkert her – trykk F11 i nettleseren i stedet')}}
+
+$('board').addEventListener('click',e=>{const b=e.target.closest('.cell');if(b&&!b.disabled)openCell(b.dataset.k,b,+b.dataset.r)});
+$('scores').addEventListener('click',e=>{const a=e.target.closest('[data-adj]'),c=e.target.closest('[data-ctrl]');if(a){S.teams[a.dataset.adj].score+=(+a.dataset.v)*(S.cfg.step||S.cfg.start);save();renderScores()}else if(c){S.ctrl=+c.dataset.ctrl;save();renderScores()}});
+$('cTeams').addEventListener('click',e=>{const b=e.target.closest('[data-aw]');if(b)award(+b.dataset.aw,+b.dataset.v)});
+$('bShow').onclick=reveal;$('bHint').onclick=nextHint;$('bTime').onclick=()=>toggleTimer();$('bBack').onclick=closeClue;
+$('bUndo').onclick=undo;$('bSound').onclick=()=>{S.sound=!S.sound;save();renderScores();SND.ok()};$('bFull').onclick=full;$('bMenu').onclick=()=>following()?leave():openSetup();
+$('ddTeams').addEventListener('click',e=>{const b=e.target.closest('[data-ddt]');if(b)ddPick(+b.dataset.ddt)});
+$('ddPre').addEventListener('click',e=>{const b=e.target.closest('[data-wv]');if(b){$('wager').value=b.dataset.wv;ddValid()}});
+$('wager').addEventListener('input',ddValid);
+$('wager').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('ddGo').click()}});
+$('ddCancel').onclick=()=>{ddSel=null;ov(null)};
+$('ddGo').onclick=()=>{const v=ddValid();if(v==null)return;const s=ddSel;ddSel=null;openClue(s.k,s.el,s.ri,{team:s.team,wager:v})};
+$('endBack').onclick=()=>ov(null);$('endMenu').onclick=openSetup;
+$('tMinus').onclick=()=>setCount(S.teams.length-1);$('tPlus').onclick=()=>setCount(S.teams.length+1);
+$('names').addEventListener('input',e=>{const i=e.target.dataset.tn;if(i!=null){S.teams[i].name=e.target.value;save();renderScores()}});
+$('catChips').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;const C=S.cfg.cats,id=b.dataset.cat,p=C.indexOf(id);if(p>=0)C.splice(p,1);else if(C.length<12)C.push(id);else{toast('Maks 12 kategorier');return}renderChips();cfgChanged(true)});
+$('rMinus').onclick=()=>{S.cfg.rows=clamp(S.cfg.rows-1,3,6);cfgChanged(true)};$('rPlus').onclick=()=>{S.cfg.rows=clamp(S.cfg.rows+1,3,6);cfgChanged(true)};
+$('dMinus').onclick=()=>{S.cfg.dds=clamp(S.cfg.dds-1,0,3);cfgChanged(true)};$('dPlus').onclick=()=>{S.cfg.dds=clamp(S.cfg.dds+1,0,3);cfgChanged(true)};
+$('sStartV').addEventListener('input',e=>{const v=Math.round(+e.target.value);if(v>=1&&v<=100000){S.cfg.start=v;cfgChanged()}});
+$('sStep').addEventListener('input',e=>{const v=Math.round(+e.target.value);if(e.target.value!==''&&v>=0&&v<=100000){S.cfg.step=v;cfgChanged()}});
+$('sTimer').addEventListener('input',e=>{const v=Math.round(+e.target.value);if(e.target.value!==''&&v>=0&&v<=180){S.cfg.timer=v;save()}});
+$('sAuto').addEventListener('change',e=>{S.cfg.auto=e.target.checked;save()});
+$('sMinus').addEventListener('change',e=>{S.cfg.minus=e.target.checked;save()});
+$('sStart').onclick=e=>{if(S.started&&(Object.keys(S.used).length||S.teams.some(t=>t.score)))confirm2(e.currentTarget,'Start nytt spill',startGame);else startGame()};
+$('sCont').onclick=()=>{if(active().length)ov(null);else toast('Velg minst én kategori først')};
+$('sEnd').onclick=showEnd;
+$('sEdit').onclick=()=>{renderEditor();ov('editor');$('editor').scrollTop=0};
+$('edDone').onclick=()=>{renderAll();openSetup()};
+$('edAdd').onclick=()=>{const id='c'+Date.now().toString(36);S.bank.push({id,name:'Ny kategori',custom:true,qs:Array.from({length:6},()=>({q:'',a:''}))});if(S.cfg.cats.length<12)S.cfg.cats.push(id);else toast('Brettet har allerede 12 kategorier – velg den nye under Meny');save();renderEditor();renderAll();const f=$('ec'+(S.bank.length-1));f.scrollIntoView({block:'center'});f.select()};
+$('edReset').onclick=e=>confirm2(e.currentTarget,'Tilbakestill alt',()=>{S.bank=clone(DEF);S.cfg.cats=S.cfg.cats.filter(id=>catById(id));if(!S.cfg.cats.length)S.cfg.cats=clone(CFG.cats);save();renderEditor();renderAll();toast('Spørsmålene er tilbake til standard')});
+$('edBody').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;confirm2(b,'Slett kategori',()=>{const c=S.bank[+b.dataset.del];S.bank.splice(+b.dataset.del,1);S.cfg.cats=S.cfg.cats.filter(id=>id!==c.id);save();renderEditor();renderAll()})});
+$('edBody').addEventListener('input',e=>{const t=e.target,c=t.dataset.c;if(c==null)return;const f=t.dataset.f;if(f==='name')S.bank[c].name=t.value;else{const q=S.bank[c].qs[t.dataset.r];q[f]=f==='hints'?t.value.split('\n'):t.value}save();renderBoard()});
+
+addEventListener('keydown',e=>{
+  if(following()){if((e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey)full();return}
+  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(e.key==='Escape')e.target.blur();return}
+  if(!$('clue').hidden){
+    const m=/^Digit([1-9])$/.exec(e.code);
+    if(e.key===' '||e.key==='Enter'){e.preventDefault();reveal()}
+    else if(e.key==='h'||e.key==='H')nextHint();
+    else if(e.key==='t'||e.key==='T')toggleTimer();
+    else if(e.key==='Escape'||e.key==='Backspace'){e.preventDefault();closeClue()}
+    else if(m){e.preventDefault();award(+m[1]-1,e.shiftKey?-1:1)}
+    return;
+  }
+  if(!$('dd').hidden||!$('end').hidden){if(e.key==='Escape'){ddSel=null;ov(null)}return}
+  if(!$('setup').hidden||!$('editor').hidden)return;
+  if(e.key==='f'||e.key==='F')full();
+  else if((e.ctrlKey||e.metaKey)&&(e.key==='z'||e.key==='Z')){e.preventDefault();undo()}
+});
+const ro=new ResizeObserver(()=>{if(cur)fit();sky()});
+
+function migrate(){DEF.forEach((c,i)=>{if(!catById(c.id)){const p=i?S.bank.findIndex(b=>b.id===DEF[i-1].id):-1;S.bank.splice(p>=0?p+1:S.bank.length,0,clone(c))}});}
+let pickT=null,assetsP=null;
+const getAssets=()=>assetsP||(assetsP=Promise.resolve(window.claude?.use?window.claude.use('assets'):null).catch(()=>null));
+function loadImg(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>res(im);im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};im.src=u})}
+async function shrink(f,max,qual){if(/gif|svg/.test(f.type))return f;const im=await loadImg(f),w=im.naturalWidth,h=im.naturalHeight,s=Math.min(1,max/Math.max(w,h));if(s===1&&f.size<2.5e6&&max>1500){URL.revokeObjectURL(im.src);return f}const c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);return await new Promise(r=>c.toBlob(r,'image/jpeg',qual))}
+const toDataURL=b=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(b)});
+async function setImage(ci,ri,f){if(!f||!/^image\//.test(f.type)){toast('Velg en bildefil');return}toast('Legger inn bildet …');try{let url=null;const A=await getAssets();if(A){try{const r=await A.upload(await shrink(f,1920,.88));url=r.url||('/_blob/'+r.id)}catch(e){if(e&&e.code==='unsupported_type'){toast(e.message);return}}}if(!url)url=await toDataURL(await shrink(f,1200,.8));S.bank[ci].qs[ri].img=url;save();renderEditor();renderBoard();toast('Bildet er lagt inn')}catch(e){toast('Klarte ikke å lese bildet')}}
+$('edBody').addEventListener('click',e=>{const p=e.target.closest('[data-pick]'),u=e.target.closest('[data-unpick]');if(p){pickT=p.dataset.pick;$('imgPick').value='';$('imgPick').click()}else if(u){const[c,r]=u.dataset.unpick.split(':');delete S.bank[c].qs[r].img;save();renderEditor()}});
+$('imgPick').addEventListener('change',e=>{const f=e.target.files[0];if(f&&pickT){const[c,r]=pickT.split(':');setImage(+c,+r,f)}});
+$('edBody').addEventListener('dragover',e=>{const q=e.target.closest('.eq');if(q){e.preventDefault();q.classList.add('drop')}});
+$('edBody').addEventListener('dragleave',e=>{e.target.closest('.eq')?.classList.remove('drop')});
+$('edBody').addEventListener('drop',e=>{const q=e.target.closest('.eq');if(!q)return;e.preventDefault();q.classList.remove('drop');const f=[...(e.dataTransfer?.files||[])].find(x=>/^image\//.test(x.type));if(f)setImage(+q.dataset.c,+q.dataset.r,f);else toast('Dra inn en bildefil')});
+// ---------- Spill på flere PC-er ----------
+// På claude.ai går spillet gjennom sidens egen database. Alle andre steder (fil, GitHub Pages)
+// går det gjennom åpne MQTT-tjenere, og en spillkode skiller spillene fra hverandre.
+const ART=!!window.claude?.use,NKEY=KEY+'-nett',ME=Math.random().toString(36).slice(2,10);
+const BROKERS=window.JEOPARDY_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+let N={role:null,code:''},links=[],castT=null,beat=null,lastN=0,seen={h:'',n:0},LIVE=null,liveOff=null,writing=false,dirty=false,netMsg='',seenAt=0,bodySig='';
+const following=()=>N.role==='follow';
+const cleanCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+const newCode=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',u=crypto.getRandomValues(new Uint8Array(6));return[...u].map(x=>A[x%A.length]).join('')};
+const topic=c=>'nyttarsjeopardy/v1/'+c;
+
+// En liten MQTT 3.1.1-klient (QoS 0)
+function mq(url,top,onmsg,onstate){
+  const te=new TextEncoder(),td=new TextDecoder();let ws=null,up=false,dead=false,ping=null,buf=new Uint8Array(0),wait=1500;
+  const cat=(...p)=>{const o=new Uint8Array(p.reduce((n,x)=>n+x.length,0));let i=0;for(const x of p){o.set(x,i);i+=x.length}return o};
+  const str=s=>{const b=te.encode(s);return cat([b.length>>8,b.length&255],b)};
+  const pkt=(h,b)=>{const l=[];let n=b.length;do{let d=n%128;n=Math.floor(n/128);if(n)d|=128;l.push(d)}while(n);return cat([h],l,b)};
+  function open(){
+    if(dead)return;try{ws=new WebSocket(url,'mqtt')}catch(e){return}
+    ws.binaryType='arraybuffer';buf=new Uint8Array(0);
+    ws.onopen=()=>ws.send(pkt(0x10,cat(str('MQTT'),[4,2,0,60],str('nj'+ME+Math.random().toString(36).slice(2,8)))));
+    ws.onmessage=e=>{buf=cat(buf,new Uint8Array(e.data));for(;;){let i=1,m=1,n=0,b;if(buf.length<2)return;do{if(i>=buf.length)return;b=buf[i++];n+=(b&127)*m;m*=128}while(b&128&&i<5);if(buf.length<i+n)return;const t=buf[0]>>4,p=buf.subarray(i,i+n);buf=buf.slice(i+n);if(t===2){if(p[1]!==0){ws.close();return}up=true;wait=1500;if(onmsg)ws.send(pkt(0x82,cat([0,1],str(top),[0])));clearInterval(ping);ping=setInterval(()=>{try{ws.send(new Uint8Array([0xc0,0]))}catch(x){}},25000);onstate()}else if(t===3&&onmsg){const L=p[0]*256+p[1],s=td.decode(p.subarray(2+L));if(s)onmsg(s)}}};
+    ws.onclose=()=>{up=false;clearInterval(ping);if(!dead){onstate();setTimeout(open,wait);wait=Math.min(15000,wait*1.7)}};
+  }
+  open();
+  return{get up(){return up},pub(s,keep){if(up)try{ws.send(pkt(keep?0x31:0x30,cat(str(top),te.encode(s))))}catch(e){}},close(){dead=true;clearInterval(ping);setTimeout(()=>{try{ws.close()}catch(e){}},300)}};
+}
+
+function view(){
+  const on=['clue','dd','end','setup','editor'].find(i=>!$(i).hidden);
+  const v={h:ME,n:lastN=Math.max(lastN+1,Date.now()),scr:cur?'clue':on==='dd'?'dd':on==='end'?'end':S.started?'board':'wait',teams:S.teams.map((t,i)=>({name:tname(t,i),score:t.score})),used:Object.keys(S.used),ctrl:S.ctrl,cfg:{rows:S.cfg.rows,start:S.cfg.start,step:S.cfg.step,timer:S.cfg.timer,minus:S.cfg.minus},cats:active().map(c=>({id:c.id,name:c.name}))};
+  if(cur){const q=cur.q,hs=hintsOf(q);let img=q.img||'';if(img.length>650000)img='';v.cur={k:cur.k,val:cur.val,q:q.q||'',emoji:q.emoji||'',country:q.country||'',img,noimg:!!q.img&&!img,hints:hs.slice(0,cur.hint),aw:cur.aw,dd:cur.dd?{team:cur.dd.team,wager:cur.dd.wager}:null,shown:cur.shown,left:tm?Math.max(0,tEnd-performance.now())/1000:0};if(cur.shown){v.cur.a=q.a||'';v.cur.note=q.note||''}}
+  if(v.scr==='dd'&&ddSel)v.dd={k:ddSel.k,team:ddSel.team,w:$('wager').value};
+  return v;
+}
+function cast(){if(N.role!=='host')return;clearTimeout(castT);castT=setTimeout(sendNow,60)}
+async function sendNow(){
+  if(N.role!=='host')return;
+  if(!ART){const s=JSON.stringify(view());for(const l of links)l.pub(s,true);return}
+  if(!LIVE)return;if(writing){dirty=true;return}
+  writing=true;try{await timeout(LIVE.set({n:Date.now(),json:JSON.stringify(view())}),15000);setNet('Deler. Andre som åpner denne siden, kan trykke «Følg spillet».')}catch(e){setNet('Fikk ikke delt. Bare den som eier siden, kan være vert.')}
+  writing=false;if(dirty){dirty=false;cast()}
+}
+function got(s){
+  if(!following())return;let v;try{v=JSON.parse(s)}catch(e){return}
+  if(!v||typeof v!=='object'||typeof v.n!=='number')return;
+  if(v.n<=seen.n)return;seen={h:v.h,n:v.n};seenAt=Date.now();
+  if(v.off){waitFor('Verten har avsluttet delingen.');return}
+  try{applyView(v)}catch(e){console.error(e)}
+  netUI();
+}
+const num=(x,d=0)=>Number.isFinite(+x)?Math.round(+x):d,txt=(x,n=2000)=>String(x??'').slice(0,n),safeId=x=>String(x??'').replace(/[^\w-]/g,'').slice(0,40);
+const safeKey=k=>{const[a,b]=String(k).split(':');return safeId(a)+':'+clamp(num(b),0,5)};
+const safeImg=u=>/^data:image\/[\w+.-]+;base64,/.test(u)||/^\/_blob\/[\w-]+$/.test(u)?u:'';
+function waitFor(m){stopTimer();cur=null;ddSel=null;bodySig='';ov('wait');$('waitTxt').textContent=m}
+function applyView(v){
+  const used={};for(const k of(v.used||[]).slice(0,100))used[safeKey(k)]=1;
+  const c=v.cfg||{},cats=(v.cats||[]).slice(0,12).map(x=>({id:safeId(x.id),name:txt(x.name,80),qs:Array.from({length:6},()=>({}))})),old=S;
+  S={teams:(v.teams||[]).slice(0,8).map(t=>({name:txt(t.name,40),score:num(t.score)})),used,log:[],ctrl:num(v.ctrl),dds:[],sound:old.sound,started:true,bank:cats,cfg:{cats:cats.map(x=>x.id),rows:clamp(num(c.rows,5),3,6),start:num(c.start,100),step:num(c.step,100),timer:clamp(num(c.timer),0,180),minus:!!c.minus,auto:false,dds:0}};
+  renderAll();
+  if(v.scr==='clue'&&v.cur){
+    const x=v.cur,k=safeKey(x.k),dd=x.dd?{team:num(x.dd.team),wager:num(x.dd.wager)}:null;
+    const q={q:txt(x.q),emoji:txt(x.emoji,40),country:txt(x.country,40),img:safeImg(x.img||''),hints:(x.hints||[]).slice(0,10).map(h=>txt(h,400)),a:txt(x.a),note:txt(x.note)};
+    if(x.noimg)q.q=(q.q?q.q+'\n':'')+'(Bildet er for stort til å deles – se det hos verten)';
+    const cell=catById(k.split(':')[0]);if(cell)cell.qs[+k.split(':')[1]]=q;else return;
+    if(!cur||cur.k!==k){stopTimer();ddSel=null;const el=document.querySelector(`.cell[data-k="${k}"]`);bodySig='';openClue(k,el,0,dd);$('cVal').textContent=dd?'Daily Double · '+dd.wager:num(x.val);cur.val=num(x.val)}
+    const sig=JSON.stringify([q.q,q.emoji,q.country,q.img.length,q.hints]);cur.q=q;cur.hint=q.hints.length;if(sig!==bodySig){bodySig=sig;renderClueBody()}
+    const aw={};for(const[i,p]of Object.entries(x.aw||{}))aw[num(i)]=Math.sign(num(p));
+    for(const i in aw)if(aw[i]!==(cur.aw[i]||0)){if(aw[i]>0){SND.ok();party(2)}else if(aw[i]<0)SND.bad()}
+    cur.aw=aw;renderClueTeams();if(x.shown)reveal();
+    const left=clamp(+x.left||0,0,180);if(left>0&&!tm)toggleTimer(left);else if(!left&&tm)stopTimer();
+  }else{
+    stopTimer();cur=null;bodySig='';
+    if(v.scr==='dd'&&v.dd){const k=safeKey(v.dd.k);if(!ddSel||ddSel.k!==k)showDD(k,null,0);if(v.dd.team!=null&&S.teams[num(v.dd.team)]){if(ddSel.team!==num(v.dd.team))ddPick(num(v.dd.team));$('wager').value=num(v.dd.w)}}
+    else{ddSel=null;if(v.scr==='end'){if($('end').hidden)showEnd()}else if(v.scr==='board')ov(null);else waitFor('Koblet til! Venter på at verten starter spillet …')}
+  }
+}
+
+function setNet(m){netMsg=m;netUI()}
+function netUI(){
+  const up=links.some(l=>l.up),R=N.role;document.body.classList.toggle('follow',R==='follow');
+  const p=$('pill');p.hidden=!R;p.textContent=(R==='host'?'Deler':'Følger')+(ART?'':' · '+N.code);p.classList.toggle('dim',!ART&&!up);
+  $('bMenu').textContent=R==='follow'?'Koble fra':'Meny';
+  $('netHost').textContent=R==='host'?'Stopp deling':'Start deling';$('netCodeBox').hidden=ART||R!=='host';$('netCode').textContent=N.code;$('netJoinCode').hidden=ART;
+  $('netCopy').textContent=/^https?:/.test(location.protocol)?'Kopier lenke':'Kopier kode';
+  $('netTxt').textContent=netMsg||(ART?'Start deling her, så kan andre med tilgang til siden åpne den på sin PC og følge brettet direkte. De må være logget inn på Claude.':R==='host'?(up?'Deler. Åpne spillet på den andre PC-en og skriv inn koden.':'Kobler til nettet …'):'Start deling her og skriv koden på den andre PC-en. Den viser da brettet, spørsmålene og poengene direkte.');
+}
+function remember(){try{sessionStorage.setItem(NKEY,JSON.stringify(N))}catch(e){}}
+function closeLinks(){for(const l of links)l.close();links=[];if(liveOff){try{liveOff()}catch(e){}liveOff=null}clearInterval(beat)}
+async function getLive(){if(LIVE)return LIVE;const db=await Promise.resolve(window.claude.use('db')).catch(()=>null);return LIVE=db?db.doc('live/main'):null}
+async function host(code){
+  closeLinks();netMsg='';N={role:'host',code:ART?'':cleanCode(code)||newCode()};remember();netUI();
+  if(ART){if(!await getLive()){N={role:null,code:''};remember();setNet('Deling er ikke tilgjengelig her.');return}cast();return}
+  links=BROKERS.map(u=>mq(u,topic(N.code),null,()=>{netUI();cast()}));beat=setInterval(cast,20000);
+}
+async function follow(code){
+  code=cleanCode(code);if(!ART&&code.length<4){toast('Skriv inn spillkoden fra verten');$('netIn').focus();return}
+  if(N.role==='host')unhost();closeLinks();netMsg='';if(cur){stopTimer();cur=null}N={role:'follow',code};seen={h:'',n:0};seenAt=0;remember();netUI();waitFor(ART?'Leter etter et delt spill …':'Kobler til spill '+code+' …');
+  if(!ART){links=BROKERS.map(u=>mq(u,topic(code),got,()=>netUI()));return}
+  const d=await getLive();if(!following())return;if(!d){waitFor('Fikk ikke kontakt. Logg inn på Claude og prøv igjen.');return}
+  liveOff=d.onSnapshot(s=>{if(s.exists)got(s.data().json);else if(!s.metadata?.fromCache)waitFor('Ingen deler et spill akkurat nå. Skjermen starter av seg selv når verten deler.')},()=>waitFor('Fikk ikke kontakt med spillet.'));
+}
+function unhost(){clearTimeout(castT);const off=JSON.stringify({h:ME,n:lastN=Math.max(lastN+1,Date.now()),off:1});if(ART)LIVE?.set({n:Date.now(),json:off}).catch(()=>{});else for(const l of links){l.pub(off,false);l.pub('',true)}}
+function leave(){if(N.role==='host')unhost();const f=following();closeLinks();N={role:null,code:''};netMsg='';remember();if(f){stopTimer();cur=null;ddSel=null;S=load()||fresh();migrate();if(/^#spill-/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);renderAll();openSetup()}netUI()}
+$('netHost').onclick=()=>N.role==='host'?leave():host();
+$('netJoin').onclick=()=>follow($('netIn').value);
+$('netIn').addEventListener('keydown',e=>{if(e.key==='Enter')follow(e.target.value)});
+$('netCopy').onclick=async()=>{const t=/^https?:/.test(location.protocol)?location.href.split('#')[0]+'#spill-'+N.code:N.code;try{await navigator.clipboard.writeText(t);toast('Kopiert')}catch(e){toast(t)}};
+$('waitOut').onclick=leave;$('pill').onclick=()=>{if(N.role==='host'&&!cur)openSetup()};
+$('ddW').addEventListener('input',cast);$('ddW').addEventListener('click',cast);$('ddTeams').addEventListener('click',cast);
+function initNet(){let r=null;try{r=JSON.parse(sessionStorage.getItem(NKEY))}catch(e){}const m=/^#spill-(\w+)$/.exec(location.hash);if(!ART&&m&&!(r&&r.role==='host'))follow(m[1]);else if(r&&r.role==='host')host(r.code);else if(r&&r.role==='follow')follow(r.code);else netUI()}
+addEventListener('hashchange',()=>{const m=/^#spill-(\w+)$/.exec(location.hash);if(!ART&&m&&N.role!=='host')follow(m[1])});
+
+// ---------- Fyrverkeri og nedtelling ----------
+const COL=['#ffd97a','#ff5c93','#ffffff','#8fe3ff','#ffb03a'];
+function sky(){const w=innerWidth,h=innerHeight,B=[[.9,.1,.3],[.07,.2,.2],[.3,.52,.26],[.7,.68,.34],[.1,.86,.24],[.5,.14,.16]];$('sky').innerHTML=`<svg width="${w}" height="${h}">`+B.map(([x,y,s],j)=>{const R=s*Math.min(w,h)*1.1,n=18+j*2;let g='';for(let i=0;i<n;i++){const a=i/n*Math.PI*2,l=R*(i%2?.72:1),c=Math.cos(a),q=Math.sin(a);g+=`<path d="M${(c*l*.25).toFixed(1)} ${(q*l*.25).toFixed(1)}L${(c*l*.88).toFixed(1)} ${(q*l*.88).toFixed(1)}"/><circle cx="${(c*l).toFixed(1)}" cy="${(q*l).toFixed(1)}" r="${i%2?2.5:4}"/>`}return`<g transform="translate(${(x*w).toFixed()} ${(y*h).toFixed()})" stroke="${COL[j%2]}" fill="${COL[j%2]}" stroke-width="2.5" stroke-linecap="round" opacity=".3">${g}</g>`}).join('')+'</svg>'}
+let P=[],raf=0,ptT=0;
+function boom(){const w=innerWidth,h=innerHeight,x=r(.12,.88)*w,y=r(.12,.55)*h,c=COL[Math.floor(r(0,5))],n=70,v=r(.55,1)*Math.min(w,h)*.011;for(let i=0;i<n;i++){const a=i/n*6.283,s=v*r(.55,1);P.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:1,c:i%5?c:'#fff'})}if(!raf){ptT=performance.now();raf=requestAnimationFrame(step)}}
+function step(t){const c=$('fw'),x=c.getContext('2d'),d=Math.min(3,(t-ptT)/16.7);ptT=t;if(c.width!==innerWidth||c.height!==innerHeight){c.width=innerWidth;c.height=innerHeight}x.clearRect(0,0,c.width,c.height);x.lineCap='round';x.lineWidth=Math.max(2,innerHeight*.0035);P=P.filter(p=>(p.l-=.014*d)>0);for(const p of P){p.vx*=.972**d;p.vy=p.vy*.972**d+.045*d;p.x+=p.vx*d;p.y+=p.vy*d;x.globalAlpha=Math.min(1,p.l*1.6);x.strokeStyle=p.c;x.beginPath();x.moveTo(p.x,p.y);x.lineTo(p.x-p.vx*3.5,p.y-p.vy*3.5);x.stroke()}x.globalAlpha=1;raf=P.length?requestAnimationFrame(step):0}
+function party(n){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<n;i++)setTimeout(boom,i*330)}
+let wasOld=null;
+function tickCd(){const d=new Date(),y=d.getFullYear(),e=$('cd');if(d.getMonth()===11&&d.getDate()===31){const s=Math.ceil((new Date(y+1,0,1)-d)/1000),z=n=>String(n).padStart(2,'0');e.textContent=`${z(Math.floor(s/3600))}:${z(Math.floor(s/60)%60)}:${z(s%60)} til ${y+1}`;e.hidden=false;wasOld=y}else if(d.getMonth()===0&&d.getDate()===1){e.textContent='Godt nytt '+y+'!';e.hidden=false;if(wasOld&&wasOld<y){wasOld=null;party(30);SND.win();toast('Godt nytt år!')}}else e.hidden=true}
+let DOC=null,remoteT=0,pushing=false,again=false,pushT=null,syncMsg='Kobler til kontoen …';
+function setSync(m){syncMsg=m;$('syncTxt').textContent=m;$('syncPush').disabled=!DOC;$('syncPull').disabled=!DOC||!remoteT}
+const hhmm=x=>new Date(x).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
+const timeout=(p,ms)=>Promise.race([p,new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),ms))]);
+const okMsg=x=>'Synkronisert med kontoen din, sist lagret kl. '+hhmm(x)+'. Åpner du spillet på en annen PC, hentes oppsettet automatisk.';
+async function initSync(){const db=await Promise.resolve(window.claude?.use?window.claude.use('db'):null).catch(()=>null);if(!db){setSync('Lagring på kontoen er ikke tilgjengelig her. Oppsettet lagres bare i denne nettleseren.');return}DOC=db.doc('setup/main');try{const s=await timeout(DOC.get(),10000);if(s.exists){const r=s.data();remoteT=r.t||0;if(remoteT>(S.t||0)){adopt(r.json,remoteT);return}if((S.t||0)>remoteT){setSync(okMsg(remoteT));queuePush(0);return}setSync(okMsg(remoteT))}else if(s.metadata&&s.metadata.fromCache)setSync('Fikk ikke kontakt med kontoen akkurat nå.');else setSync('Oppsettet er ikke lagret på kontoen ennå. Trykk «Lagre på kontoen nå» på PC-en der du har gjort oppsettet.')}catch(e){setSync('Fikk ikke kontakt med kontoen akkurat nå.')}}
+function adopt(json,at){try{const d=JSON.parse(json);if(following())return;if(!d||!d.teams||!d.bank||!d.cfg)throw 0;if(cur){stopTimer();cur=null;ov(null)}S=d;S.t=at;migrate();save(false);remoteT=at;renderAll();if(!$('setup').hidden)renderSetup();if(!$('editor').hidden)renderEditor();setSync('Hentet oppsettet fra kontoen din (lagret kl. '+hhmm(at)+').');toast('Oppsettet er hentet fra kontoen din')}catch(e){setSync('Klarte ikke å lese oppsettet fra kontoen.')}}
+function queuePush(delay=1500){if(!DOC||!remoteT)return;clearTimeout(pushT);pushT=setTimeout(push,delay)}
+async function fixImgs(){const A=await getAssets();if(!A)return;let ch=false;for(const c of S.bank)for(const q of c.qs)if(q&&typeof q.img==='string'&&q.img.startsWith('data:')){try{const[h,b]=q.img.split(','),mt=(h.match(/data:([^;]+)/)||[])[1]||'image/jpeg',bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const r=await A.upload(new Blob([u],{type:mt}));q.img=r.url||('/_blob/'+r.id);ch=true}catch(e){}}if(ch)save(false)}
+async function push(){if(!DOC)return;if(pushing){again=true;return}pushing=true;try{await fixImgs();const at=S.t||(S.t=Date.now());const copy=JSON.parse(JSON.stringify(S));for(const c of copy.bank)for(const q of c.qs)if(q&&typeof q.img==='string'&&q.img.startsWith('data:'))delete q.img;await timeout(DOC.set({t:at,json:JSON.stringify(copy)}),15000);remoteT=at;setSync(okMsg(at))}catch(e){setSync('Fikk ikke lagret på kontoen. Prøver igjen ved neste endring.')}pushing=false;if(again){again=false;push()}}
+$('syncPush').onclick=()=>{S.t=Date.now();save(false);clearTimeout(pushT);setSync('Lagrer …');push()};
+$('syncPull').onclick=e=>confirm2(e.currentTarget,'Hent fra kontoen',async()=>{try{const s=await timeout(DOC.get(),10000);if(s.exists){const r=s.data();adopt(r.json,r.t||Date.now())}else toast('Ingenting er lagret på kontoen ennå')}catch(err){toast('Fikk ikke kontakt med kontoen')}});
+function start(d){getAssets();S=d&&d.teams&&d.bank&&d.cfg?d:(load()||fresh());migrate();save(false);ro.observe(document.body);renderAll();if(!S.started)openSetup();$('syncBox').hidden=!ART;setInterval(tickCd,1000);tickCd();initNet();initSync()}
+const H=window.claude?.hot;
+H?.snapshot?.(()=>following()?{}:S);
+H?.ready?H.ready(start):start(H?.data??{});
+}
+</script>
+</body>
+</html>
